@@ -1365,12 +1365,16 @@ function SettledSlip({ row, navigate }: { row: HistoryRow & { count?: number }; 
   const parlay = row.kind === 'parlay'
   const stacked = parlay || row.kind === 'pickem'
   const mega = hit && parlay && (row.oddsAtBet || 0) >= 10
-  const href = !stacked && row.eventId && !row.eventId.startsWith('parlay:') && !row.eventId.startsWith('pickem:')
-    ? `/gamba/race/${encodeURIComponent(row.eventId)}`
-    : ''
+  const bracket = row.kind === 'bracket' || Boolean(row.eventId?.startsWith('bracket:'))
+  const bracketId = bracket && row.eventId ? row.eventId.slice('bracket:'.length) : ''
+  const href = bracket
+    ? bracketId ? `${BRACKETS_ROOT}/${encodeURIComponent(bracketId)}` : BRACKETS_ROOT
+    : !stacked && row.eventId && !row.eventId.startsWith('parlay:') && !row.eventId.startsWith('pickem:')
+      ? `/gamba/race/${encodeURIComponent(row.eventId)}`
+      : ''
   const body = <>
     <span className={mega ? 'slip-stamp mega' : hit ? 'slip-stamp hit' : 'slip-stamp miss'}>{mega ? 'Mega hit' : hit ? 'Hit' : 'Missed'}</span>
-    <span className="slip-kicker">{row.kind === 'pickem' ? 'Pick\'em' : parlay ? `${row.legs?.length || 0}-leg chained parlay` : 'Single win'}{(row.count || 0) > 1 ? ` · ${row.count} tickets` : ''}</span>
+    <span className="slip-kicker">{bracket ? 'Bracket pick\'em' : row.kind === 'pickem' ? 'Pick\'em' : parlay ? `${row.legs?.length || 0}-leg chained parlay` : 'Single win'}{(row.count || 0) > 1 ? ` · ${row.count} tickets` : ''}</span>
     <strong>{row.eventName}</strong>
     {stacked && row.legs?.length
       ? <ul>{row.legs.map((leg) => <li key={leg.eventId}>#{leg.entryNumber} {leg.entryName}{leg.status === 'won' ? ' hit' : ''}</li>)}</ul>
@@ -1381,7 +1385,9 @@ function SettledSlip({ row, navigate }: { row: HistoryRow & { count?: number }; 
       </span>}
     <span className="slip-cut" />
     <span className="slip-pay">
-      <span><span>Staked{row.oddsAtBet != null && parlay ? ` · ${markOdds(row.oddsAtBet)}` : ''}</span><strong>{coins.format(row.amount)} 🥕</strong></span>
+      {bracket
+        ? <span><span>Entry</span><strong>Free</strong></span>
+        : <span><span>Staked{row.oddsAtBet != null && parlay ? ` · ${markOdds(row.oddsAtBet)}` : ''}</span><strong>{coins.format(row.amount)} 🥕</strong></span>}
       <span><span>{hit ? 'Payout credited' : 'Loss'}</span><strong className={hit ? 'up' : 'down'}>{hit ? `+${coins.format(row.payout)}` : `−${coins.format(row.amount)}`} 🥕</strong></span>
     </span>
   </>
