@@ -18,6 +18,7 @@ import {
 import { adminApi, type GambaTournament } from '../admin/api'
 import { NewRace } from './NewRace'
 import { BRACKETS_ROOT, BracketsSection } from '../brackets/BracketsApp'
+import { sectionMeta } from '../pageMeta'
 import './gamba.css'
 
 type Pick = {
@@ -160,7 +161,7 @@ export function PaddockApp({ path, navigate }: { path: string; navigate: (to: st
   }, [clean, gate])
 
   useEffect(() => {
-    document.title = 'Tazuna Paddock'
+    document.title = sectionMeta.gamba.title
     const root = document.documentElement
     const previous = root.style.background
     root.style.background = '#121526'

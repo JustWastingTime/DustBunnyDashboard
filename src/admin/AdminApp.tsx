@@ -16,6 +16,7 @@ import { QuizEditor } from './quiz/QuizEditor'
 import { QuizCoverage } from './quiz/QuizCoverage'
 import { QuizAccessPage } from './quiz/QuizAccess'
 import { QuizTest } from './quiz/QuizTest'
+import { sectionMeta } from '../pageMeta'
 import './admin.css'
 
 const LIBRARY = [
@@ -52,6 +53,9 @@ export function AdminApp({ path, navigate }: { path: string; navigate: (to: stri
   const [me, setMe] = useState<AdminMe | null>(null)
   const [error, setError] = useState('')
   const [showOwnerNote, setShowOwnerNote] = useState(false)
+  useEffect(() => {
+    document.title = sectionMeta.admin.title
+  }, [])
   useEffect(() => {
     adminApi.me().then(setMe).catch((reason) => setError(reason instanceof Error ? reason.message : String(reason)))
   }, [])
