@@ -6,6 +6,7 @@ import { convertConditions } from './lib/convertConditions'
 import { Area, Choice, Collapsible, DiffPreview, SaveBar, Text, lines, splitLines, useLoadedEntry } from './entryForm'
 import { hintOf, plural } from './lib/summary'
 import { SKILL_CATEGORIES, SKILL_RARITIES } from './icons'
+import { SkillTip } from './SkillTip'
 import { SkillMapPreview } from './tools/SkillMapPreview'
 
 type Effect = { description?: string; conditions?: string[]; preconditions?: string[]; inherited?: string }
@@ -33,7 +34,7 @@ export function SkillEditor({ entryKey, creating, owner, navigate }: {
     adminApi.publicList('skills', '', 5000)
       .then((payload) => {
         if (cancelled) return
-        const names = payload.entries.map((item) => item.skill_name).filter(Boolean)
+        const names = [...new Set(payload.entries.map((item) => item.skill_name).filter(Boolean))]
         names.sort((a, b) => a.localeCompare(b))
         setSkillNames(names)
       })
@@ -169,7 +170,10 @@ function SkillNameField({ label, value, names, disabled, onChange }: {
 }) {
   const listId = useId()
   return <label className="admin-field">{label}
-    <input list={listId} value={value} disabled={disabled} autoComplete="off" onChange={(event) => onChange(event.target.value)} />
+    <span className="skill-input">
+      <SkillTip name={value} />
+      <input list={listId} value={value} disabled={disabled} autoComplete="off" onChange={(event) => onChange(event.target.value)} />
+    </span>
     <datalist id={listId}>
       {names.map((name) => <option key={name} value={name} />)}
     </datalist>

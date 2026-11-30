@@ -5,6 +5,7 @@ import { Area, Choice, Collapsible, DiffPreview, SaveBar, Text, useLoadedEntry }
 import { hintOf, plural } from './lib/summary'
 import { UMA_RARITIES } from './icons'
 import { RecordPortrait } from './RecordPortrait'
+import { SkillField } from './SkillTip'
 
 export function CharacterEditor({ entryKey, creating, owner, navigate }: {
   entryKey?: string
@@ -56,7 +57,7 @@ export function CharacterEditor({ entryKey, creating, owner, navigate }: {
             <UmaTypeField value={String(draft.type || '')} disabled={!owner} onChange={(type) => set({ type })} />
             <Choice label="Rarity" value={String(draft.rarity || '⭐⭐⭐')} options={UMA_RARITIES} disabled={!owner} onChange={(rarity) => set({ rarity })} />
             <Text label="Costume" className="span-2" value={String(draft.costume || '')} disabled={!owner} onChange={(costume) => set({ costume })} />
-            <Text label="Unique skill" className="span-2" value={String(draft.unique || '')} disabled={!owner} onChange={(unique) => set({ unique })} />
+            <SkillField label="Unique skill" className="span-2" value={String(draft.unique || '')} disabled={!owner} onChange={(unique) => set({ unique })} />
             <Text label="URL" className="span-2" value={String(draft.url || '')} disabled={!owner} onChange={(url) => set({ url })} />
             <Text label="Thumbnail" className="span-2" value={String(draft.thumbnail || '')} disabled={!owner} onChange={(thumbnail) => set({ thumbnail })} />
           </div>

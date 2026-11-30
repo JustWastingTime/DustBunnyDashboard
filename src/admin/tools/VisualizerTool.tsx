@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { adminApi } from '../api'
+import { SkillField } from '../SkillTip'
 
 export function VisualizerTool() {
   const [meets, setMeets] = useState<Array<{ number: string; name: string }>>([])
@@ -51,9 +52,7 @@ export function VisualizerTool() {
       }
     }}>Render</button>
     </div>
-    <label className="admin-field">Saved skill name
-      <input value={skillName} onChange={(event) => setSkillName(event.target.value)} />
-    </label>
+    <SkillField label="Saved skill name" value={skillName} onChange={setSkillName} />
     <label className="admin-field">Or a skill JSON draft
       <textarea value={skillJson} onChange={(event) => setSkillJson(event.target.value)} placeholder='{"skill_name":"Example","activation_map":{...}}' />
     </label>

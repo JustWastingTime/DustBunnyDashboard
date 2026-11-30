@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { adminApi } from './api'
 import { SUPPORT_ICONS, UMA_TYPES } from './icons'
+import { SkillTip } from './SkillTip'
 import { RacePicker } from './RacePicker'
 import { displayGrade, type RaceOption } from './lib/raceSearch'
 
@@ -136,7 +137,7 @@ export function CharacterFields({ draft, owner, onChange }: {
 
   useEffect(() => {
     adminApi.publicList('skills').then((payload) => {
-      setSkillNames(payload.entries.map((entry) => entry.skill_name).filter(Boolean).sort((a, b) => a.localeCompare(b)))
+      setSkillNames([...new Set(payload.entries.map((entry) => entry.skill_name).filter(Boolean))].sort((a, b) => a.localeCompare(b)))
     }).catch(() => setSkillNames([]))
     adminApi.races().then((payload) => setRaces(payload.races)).catch(() => setRaces([]))
   }, [])
@@ -226,6 +227,7 @@ function StringList({ label, values, suggestions, disabled, onChange }: {
     <legend>{label} <span className="list-count">{values.length}</span></legend>
     {values.map((value, index) => (
       <div className="string-row" key={`${label}-${index}`}>
+        <SkillTip name={value} />
         <input list={listId} value={value} aria-label={`${label} ${index + 1}`} onChange={(event) => {
           const next = [...values]
           next[index] = event.target.value
