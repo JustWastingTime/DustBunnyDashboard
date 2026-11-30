@@ -278,15 +278,16 @@ function SkillPopover({ ref, id, anchor, name, summary, listFailed, indexReady, 
 }
 
 /** A labeled skill-name input with name suggestions and the tooltip trigger beside it. */
-export function SkillField({ label, value, disabled, onChange }: {
+export function SkillField({ label, value, disabled, onChange, className }: {
   label: string
   value: string
   disabled?: boolean
   onChange: (value: string) => void
+  className?: string
 }) {
   const names = useSkillNames()
   const listId = useId()
-  return <label className="admin-field">{label}
+  return <label className={className ? `admin-field ${className}` : 'admin-field'}>{label}
     <span className="skill-input">
       <SkillTip name={value} />
       <input list={listId} value={value} disabled={disabled} autoComplete="off" onChange={(event) => onChange(event.target.value)} />

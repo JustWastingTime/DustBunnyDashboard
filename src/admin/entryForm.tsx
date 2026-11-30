@@ -83,23 +83,24 @@ export function DiffPreview({ before, after }: { before: unknown; after: unknown
   ))}</pre>
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="admin-field">{label}{children}</label>
+export function Field({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return <label className={className ? `admin-field ${className}` : 'admin-field'}>{label}{children}</label>
 }
 
-export function Text({ label, value, onChange, disabled }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
-  return <Field label={label}><input value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} /></Field>
+export function Text({ label, value, onChange, disabled, className }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean; className?: string }) {
+  return <Field label={label} className={className}><input value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} /></Field>
 }
 
-export function Choice({ label, value, options, onChange, disabled }: {
+export function Choice({ label, value, options, onChange, disabled, className }: {
   label: string
   value: string
   options: Array<{ value: string; label: string }>
   onChange: (value: string) => void
   disabled?: boolean
+  className?: string
 }) {
   const known = options.some((option) => option.value === value)
-  return <Field label={label}>
+  return <Field label={label} className={className}>
     <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
       {!known && <option value={value}>{value || 'Select'}</option>}
       {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -107,6 +108,14 @@ export function Choice({ label, value, options, onChange, disabled }: {
   </Field>
 }
 
-export function Area({ label, value, onChange, disabled }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
-  return <Field label={label}><textarea value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} /></Field>
+export function Area({ label, value, onChange, disabled, className }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean; className?: string }) {
+  return <Field label={label} className={className}><textarea value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} /></Field>
+}
+
+/** A card that folds away fields people rarely edit; the hint says what is inside while closed. */
+export function Collapsible({ title, hint, defaultOpen, children }: { title: string; hint?: string; defaultOpen?: boolean; children: ReactNode }) {
+  return <details className="admin-section collapsible" open={defaultOpen}>
+    <summary><h2>{title}</h2>{hint && <small>{hint}</small>}</summary>
+    <div className="collapsible-body">{children}</div>
+  </details>
 }

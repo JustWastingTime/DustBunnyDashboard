@@ -165,26 +165,34 @@ export function CharacterFields({ draft, owner, onChange }: {
   }
 
   return <>
-    <StringList label="Skills" values={stringList(draft.skills)} suggestions={skillNames} disabled={!owner} onChange={(values) => setList('skills', values)} />
-    <StringList label="Potential" values={stringList(draft.potential)} suggestions={skillNames} disabled={!owner} onChange={(values) => setList('potential', values)} />
-    <StringList label="Event skills" values={stringList(draft.event_skills)} suggestions={skillNames} disabled={!owner} onChange={(values) => setList('event_skills', values)} />
-    <StringList label="Evo skills" values={stringList(draft.evo_skills)} suggestions={skillNames} disabled={!owner} onChange={(values) => setList('evo_skills', values)} />
-    <RaceList
-      isOriginal={isOriginal}
-      values={ownRaces}
-      inherited={inherited}
-      races={races}
-      disabled={!owner}
-      onChange={(values) => {
-        if (!isOriginal && values.length === 0) {
-          const next = { ...draft }
-          delete next.races
-          onChange(next)
-          return
-        }
-        onChange({ ...draft, races: values })
-      }}
-    />
+    <section className="admin-section">
+      <h2>Skills</h2>
+      <div className="list-grid">
+        <StringList label="Skills" values={stringList(draft.skills)} suggestions={skillNames} disabled={!owner} onChange={(values) => setList('skills', values)} />
+        <StringList label="Potential" values={stringList(draft.potential)} suggestions={skillNames} disabled={!owner} onChange={(values) => setList('potential', values)} />
+        <StringList label="Event skills" values={stringList(draft.event_skills)} suggestions={skillNames} disabled={!owner} onChange={(values) => setList('event_skills', values)} />
+        <StringList label="Evo skills" values={stringList(draft.evo_skills)} suggestions={skillNames} disabled={!owner} onChange={(values) => setList('evo_skills', values)} />
+      </div>
+    </section>
+    <section className="admin-section">
+      <h2><span>Races <span className="list-count">{ownRaces.length}</span></span></h2>
+      <RaceList
+        isOriginal={isOriginal}
+        values={ownRaces}
+        inherited={inherited}
+        races={races}
+        disabled={!owner}
+        onChange={(values) => {
+          if (!isOriginal && values.length === 0) {
+            const next = { ...draft }
+            delete next.races
+            onChange(next)
+            return
+          }
+          onChange({ ...draft, races: values })
+        }}
+      />
+    </section>
   </>
 }
 
@@ -216,23 +224,29 @@ function StringList({ label, values, suggestions, disabled, onChange }: {
 }) {
   const listId = useId()
   return <fieldset className="string-list" disabled={disabled}>
-    <legend>{label}</legend>
+    <legend>{label} <span className="list-count">{values.length}</span></legend>
     {values.map((value, index) => (
       <div className="string-row" key={`${label}-${index}`}>
         <SkillTip name={value} />
-        <input list={listId} value={value} onChange={(event) => {
+        <input list={listId} value={value} aria-label={`${label} ${index + 1}`} onChange={(event) => {
           const next = [...values]
           next[index] = event.target.value
           onChange(next)
         }} />
-        <button type="button" onClick={() => onChange(values.filter((_, item) => item !== index))}>Remove</button>
+        <RemoveButton label={`Remove ${value || 'row'}`} onClick={() => onChange(values.filter((_, item) => item !== index))} />
       </div>
     ))}
-    <button type="button" onClick={() => onChange([...values, ''])}>Add</button>
+    <button type="button" className="add-row" onClick={() => onChange([...values, ''])}>+ Add</button>
     <datalist id={listId}>
       {suggestions.map((name) => <option key={name} value={name} />)}
     </datalist>
   </fieldset>
+}
+
+function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return <button type="button" className="icon-button" aria-label={label} title="Remove" onClick={onClick}>
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+  </button>
 }
 
 function raceLabel(race: RaceOption) {
@@ -253,8 +267,8 @@ function RaceList({ isOriginal, values, inherited, races, disabled, onChange }: 
     const race = races.find((item) => item.id === id)
     return race ? raceLabel(race) : id
   }
-  return <fieldset className="string-list" disabled={disabled}>
-    <legend>Races</legend>
+  return <fieldset className="string-list race-list" disabled={disabled}>
+    <legend>Races <span className="list-count">{values.length}</span></legend>
     {!isOriginal && (
       <p className="inherited">
         {inherited.length
@@ -262,22 +276,24 @@ function RaceList({ isOriginal, values, inherited, races, disabled, onChange }: 
           : 'Alt outfits keep races empty unless you add a list for this outfit.'}
       </p>
     )}
-    {values.map((value, index) => (
-      <div className="string-row" key={`race-${index}`}>
-        <RacePicker
-          value={value}
-          races={races}
-          taken={taken}
-          autoFocus={index === focusIndex}
-          onChange={(id) => {
-            const next = [...values]
-            next[index] = id
-            onChange(next)
-          }}
-        />
-        <button type="button" onClick={() => onChange(values.filter((_, item) => item !== index))}>Remove</button>
-      </div>
-    ))}
-    <button type="button" onClick={() => { setFocusIndex(values.length); onChange([...values, '']) }}>Add race</button>
+    <div className="race-rows">
+      {values.map((value, index) => (
+        <div className="string-row" key={`race-${index}`}>
+          <RacePicker
+            value={value}
+            races={races}
+            taken={taken}
+            autoFocus={index === focusIndex}
+            onChange={(id) => {
+              const next = [...values]
+              next[index] = id
+              onChange(next)
+            }}
+          />
+          <RemoveButton label={`Remove ${labelFor(value) || 'race'}`} onClick={() => onChange(values.filter((_, item) => item !== index))} />
+        </div>
+      ))}
+    </div>
+    <button type="button" className="add-row" onClick={() => { setFocusIndex(values.length); onChange([...values, '']) }}>+ Add race</button>
   </fieldset>
 }

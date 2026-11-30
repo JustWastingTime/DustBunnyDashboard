@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { AdminError, adminApi } from './api'
 import { CharacterFields, CharacterStats, UmaTypeField } from './CharacterFields'
-import { Area, Choice, DiffPreview, SaveBar, Text, useLoadedEntry } from './entryForm'
+import { Area, Choice, Collapsible, DiffPreview, SaveBar, Text, useLoadedEntry } from './entryForm'
+import { hintOf, plural } from './lib/summary'
 import { UMA_RARITIES } from './icons'
 import { RecordPortrait } from './RecordPortrait'
 import { SkillField } from './SkillTip'
@@ -41,26 +42,40 @@ export function CharacterEditor({ entryKey, creating, owner, navigate }: {
     } finally { setBusy(false) }
   }
   return <section className="admin-editor with-card">
-    <h1>{creating ? 'New uma' : String(draft.character_name || draft.id || 'Uma')}</h1>
+    <div className="editor-top">
+      <h1>{creating ? 'New uma' : String(draft.character_name || draft.id || 'Uma')}</h1>
+      <button type="button" onClick={() => { setRawMode(!rawMode); setRawText(JSON.stringify(draft, null, 2)) }}>{rawMode ? 'Form' : 'Raw JSON'}</button>
+    </div>
     {loaded.error && <p className="notice error">{loaded.error}</p>}
-    <button type="button" onClick={() => { setRawMode(!rawMode); setRawText(JSON.stringify(draft, null, 2)) }}>{rawMode ? 'Form' : 'Raw JSON'}</button>
     <div className="editor-desk">
-      {rawMode ? <Area label="JSON" value={rawText} disabled={!owner} onChange={setRawText} /> : <div className="editor-form admin-section">
-        <Text label="ID" value={String(draft.id || '')} disabled={!owner} onChange={(id) => set({ id })} />
-        <Text label="Name" value={String(draft.character_name || '')} disabled={!owner} onChange={(character_name) => set({ character_name })} />
-        <div className="field-pair">
-          <UmaTypeField value={String(draft.type || '')} disabled={!owner} onChange={(type) => set({ type })} />
-          <Choice label="Rarity" value={String(draft.rarity || '⭐⭐⭐')} options={UMA_RARITIES} disabled={!owner} onChange={(rarity) => set({ rarity })} />
-        </div>
-        <Text label="Costume" value={String(draft.costume || '')} disabled={!owner} onChange={(costume) => set({ costume })} />
-        <CharacterStats draft={draft} owner={owner} onChange={loaded.setEntry} />
-        <SkillField label="Unique skill" value={String(draft.unique || '')} disabled={!owner} onChange={(unique) => set({ unique })} />
+      {rawMode ? <Area label="JSON" value={rawText} disabled={!owner} onChange={setRawText} /> : <div className="editor-form">
+        <section className="admin-section">
+          <h2>Basics</h2>
+          <div className="field-grid">
+            <Text label="ID" value={String(draft.id || '')} disabled={!owner} onChange={(id) => set({ id })} />
+            <Text label="Name" value={String(draft.character_name || '')} disabled={!owner} onChange={(character_name) => set({ character_name })} />
+            <UmaTypeField value={String(draft.type || '')} disabled={!owner} onChange={(type) => set({ type })} />
+            <Choice label="Rarity" value={String(draft.rarity || '⭐⭐⭐')} options={UMA_RARITIES} disabled={!owner} onChange={(rarity) => set({ rarity })} />
+            <Text label="Costume" className="span-2" value={String(draft.costume || '')} disabled={!owner} onChange={(costume) => set({ costume })} />
+            <SkillField label="Unique skill" className="span-2" value={String(draft.unique || '')} disabled={!owner} onChange={(unique) => set({ unique })} />
+            <Text label="URL" className="span-2" value={String(draft.url || '')} disabled={!owner} onChange={(url) => set({ url })} />
+            <Text label="Thumbnail" className="span-2" value={String(draft.thumbnail || '')} disabled={!owner} onChange={(thumbnail) => set({ thumbnail })} />
+          </div>
+        </section>
+        <section className="admin-section">
+          <h2>Stats &amp; aptitudes</h2>
+          <div className="stat-apt">
+            <CharacterStats draft={draft} owner={owner} onChange={loaded.setEntry} />
+          </div>
+        </section>
         <CharacterFields draft={draft} owner={owner} onChange={loaded.setEntry} />
-        <Area label="Aliases" value={aliasesText(draft.aliases)} disabled={!owner} onChange={(value) => set({ aliases: value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
-        <Text label="URL" value={String(draft.url || '')} disabled={!owner} onChange={(url) => set({ url })} />
-        <Text label="Thumbnail" value={String(draft.thumbnail || '')} disabled={!owner} onChange={(thumbnail) => set({ thumbnail })} />
-        <Area label="Review" value={String(draft.review || '')} disabled={!owner} onChange={(review) => set({ review })} />
-        <Area label="Secrets JSON" value={JSON.stringify(draft.secrets ?? [], null, 2)} disabled={!owner} onChange={(value) => { try { set({ secrets: JSON.parse(value) }) } catch { /* typing */ } }} />
+        <Collapsible title="Aliases, review & secrets" hint={extrasHint(draft)}>
+          <div className="field-pair">
+            <Area label="Aliases (one per line)" value={aliasesText(draft.aliases)} disabled={!owner} onChange={(value) => set({ aliases: value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
+            <Area label="Review" value={String(draft.review || '')} disabled={!owner} onChange={(review) => set({ review })} />
+          </div>
+          <Area label="Secrets JSON" className="code-area" value={JSON.stringify(draft.secrets ?? [], null, 2)} disabled={!owner} onChange={(value) => { try { set({ secrets: JSON.parse(value) }) } catch { /* typing */ } }} />
+        </Collapsible>
       </div>}
       <div className="editor-rail">
         <RecordPortrait
@@ -95,6 +110,12 @@ export function CharacterEditor({ entryKey, creating, owner, navigate }: {
 
 function safeParse(text: string, fallback: Record<string, unknown>) {
   try { return JSON.parse(text) as Record<string, unknown> } catch { return fallback }
+}
+
+function extrasHint(draft: Record<string, unknown>) {
+  const aliases = Array.isArray(draft.aliases) ? draft.aliases.length : 0
+  const secrets = Array.isArray(draft.secrets) ? draft.secrets.length : 0
+  return hintOf([plural(aliases, 'alias', 'aliases'), String(draft.review || '').trim() && 'review', plural(secrets, 'secret')])
 }
 
 function aliasesText(value: unknown) {
