@@ -189,6 +189,8 @@
 .admin-section > .race-list { border: 0; padding: 0; }
 .race-list > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .race-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(28rem, 1fr)); column-gap: .75rem; }
+.race-rows .race-picker-field { min-height: 2rem; }
+.string-list .race-rows .race-picker-field input { padding: .3rem 0; }
 .effect-card { border: 1px solid var(--line); border-radius: 10px; padding: .45rem .7rem .7rem; margin: 0; display: grid; gap: .5rem; min-width: 0; }
 .effect-card > legend { padding: 0 .25rem; color: var(--muted); font-size: .8rem; font-weight: 650; }
 details.collapsible { display: block; }
@@ -314,4 +316,32 @@ details.collapsible { display: block; }
   .edit-grid { grid-template-columns: 1fr; }
   .table-count { margin-left: 0; }
   .add-server { flex-wrap: wrap; }
+}
+/* Race autocomplete in the uma editor (RacePicker.tsx). */
+.race-picker { position: relative; flex: 1; min-width: 0; }
+.race-picker-field { display: flex; align-items: center; gap: .45rem; background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: 0 .55rem; min-height: 2.4rem; }
+.race-picker-field:focus-within { border-color: var(--accent-dark); }
+.race-picker.unknown .race-picker-field { border-color: var(--warning); }
+.string-list .race-picker-field input { flex: 1; min-width: 0; background: transparent; border: 0; padding: .45rem 0; outline: none; }
+.race-picker-date { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.race-picker-warning { color: var(--warning); font-size: .8rem; white-space: nowrap; }
+.race-grade { flex: 0 0 auto; min-width: 1.9rem; text-align: center; border-radius: 5px; padding: .08rem .3rem; font-size: .7rem; font-weight: 700; letter-spacing: .02em; color: #fff; background: #4b5a70; }
+.race-grade.grade-g1 { background: #2d6fd2; }
+.race-grade.grade-g2 { background: #d0435f; }
+.race-grade.grade-g3 { background: #2f9e5b; }
+.race-grade.grade-ex { background: #c07a1c; }
+.race-picker-list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 18rem; overflow-y: auto; margin: 0; padding: .25rem; list-style: none; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 28px rgb(0 0 0 / .45); }
+.race-picker-list li { display: flex; align-items: center; gap: .5rem; padding: .4rem .5rem; border-radius: 7px; cursor: pointer; }
+.race-picker-list li.active { background: var(--accent-soft); }
+.race-picker-list li.current .race-picker-name { color: var(--accent); }
+.race-picker-list li.taken { opacity: .5; cursor: default; }
+.race-picker-list li small { margin-left: auto; color: var(--muted); font-size: .78rem; white-space: nowrap; }
+.race-picker-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-picker-list .race-picker-empty { color: var(--muted); cursor: default; }
+@media (max-width: 640px) {
+  .race-picker-field { flex-wrap: wrap; column-gap: .45rem; row-gap: 0; }
+  .race-picker-date, .race-picker-warning { flex-basis: 100%; margin-top: -.25rem; padding-bottom: .4rem; }
+  .race-picker-list li { flex-wrap: wrap; row-gap: .1rem; }
+  .race-picker-name { flex: 1; white-space: normal; }
+  .race-picker-list li small { flex-basis: 100%; box-sizing: border-box; margin-left: 0; padding-left: 2.4rem; white-space: normal; }
 }

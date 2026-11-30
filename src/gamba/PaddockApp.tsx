@@ -356,7 +356,13 @@ function CardPage({ me, picks, setPicks, onPlace, notify, navigate }: {
   const [showSettled, setShowSettled] = useState(false)
   const [showSoon, setShowSoon] = useState(false)
   const [showOverdue, setShowOverdue] = useState(false)
-  const blocked = blockedEvents(me)
+  const blocked = blockedEvents(me, { forSingle: true })
+  const held = heldHorses(me)
+  // Quick Bet goes on the horse already backed, so it can top that ticket up.
+  const quickPick = (race: Race) => {
+    const mine = held.get(race.id)
+    return mine == null ? favorite(race) : race.entries.find((entry) => entry.number === mine) || null
+  }
   useEffect(() => {
     gambaApi.events()
       .then((payload) => setEvents(payload.events))
@@ -368,7 +374,7 @@ function CardPage({ me, picks, setPicks, onPlace, notify, navigate }: {
     navigate(href)
   }
   const offerFavorite = (race: Race) => {
-    const fav = favorite(race)
+    const fav = quickPick(race)
     if (!fav || blocked.get(race.id)) return
     setPicks([{
       eventId: race.id,
@@ -410,6 +416,8 @@ function CardPage({ me, picks, setPicks, onPlace, notify, navigate }: {
         <div className="open-grid">
           {open.map((race) => {
             const fav = favorite(race)
+            const quick = quickPick(race)
+            const mine = held.has(race.id) ? quick : null
             const reason = blocked.get(race.id) || ''
             return <article className="open-card" key={race.id}>
               <div className="open-body">
@@ -427,9 +435,10 @@ function CardPage({ me, picks, setPicks, onPlace, notify, navigate }: {
                   <span className="odds-pill mint">{markOdds(fav.odds)}</span>
                 </div>}
                 {reason && <p className="when">{reason}</p>}
+                {!reason && mine && <p className="when">You're on #{mine.number} {mine.name}. Quick Bet adds to it.</p>}
               </div>
               <div className="open-actions">
-                <button type="button" className="quick" disabled={!fav || Boolean(reason)} onClick={() => offerFavorite(race)}>
+                <button type="button" className="quick" disabled={!quick || Boolean(reason)} onClick={() => offerFavorite(race)}>
                   <span aria-hidden="true">🥕</span> Quick Bet
                 </button>
               </div>
@@ -574,7 +583,8 @@ function RacePage({ eventId, me, picks, setPicks, onPlace, navigate }: {
     event.preventDefault()
     navigate(href)
   }
-  const blocked = blockedEvents(me).get(eventId) || ''
+  const blocked = blockedEvents(me, { forSingle: true }).get(eventId) || ''
+  const heldEntry = heldHorses(me).get(eventId) ?? null
   const open = race?.phase === 'open'
   const showTicket = Boolean(open || picks.length)
   if (!race && !problem) return <p className="paddock-main">Loading this race.</p>
@@ -598,6 +608,7 @@ function RacePage({ eventId, me, picks, setPicks, onPlace, navigate }: {
           picks={picks}
           titled={false}
           blockedReason={blocked}
+          heldEntry={heldEntry}
           onToggle={(pick) => setPicks(picks.some((item) => item.eventId === pick.eventId && item.entryNumber === pick.entryNumber) ? [] : [pick])}
         />
         {race.phase === 'settled' && <Results race={race} />}
@@ -890,6 +901,8 @@ function TournamentPage({ tournamentId, me, reload, notify, navigate }: {
   const rounds = tournament?.rounds || []
   const pickemRound = rounds.find((round) => round.events.length > 0 && round.events.every((race) => race.phase === 'open')) || null
   const blocked = blockedEvents(me)
+  const singleBlocked = blockedEvents(me, { forSingle: true })
+  const held = heldHorses(me)
   const pickemReady = Boolean(pickemRound && sheetReady(pickemRound, picks))
   const ready = mode === 'single' ? picks.length === 1 : pickemReady
   const slotTotal = pickemRound ? pickemRound.events.length + (pickemRound.advanceSlots || []).length : 0
@@ -935,9 +948,10 @@ function TournamentPage({ tournamentId, me, reload, notify, navigate }: {
                 key={race.id}
                 race={race}
                 picks={picks}
-                blockedReason={blocked.get(race.id) || ''}
+                blockedReason={singleBlocked.get(race.id) || ''}
+                heldEntry={held.get(race.id) ?? null}
                 onToggle={(pick) => {
-                  if (blocked.get(race.id)) return
+                  if (singleBlocked.get(race.id)) return
                   setPicks((current) => current.some((item) => item.eventId === pick.eventId && item.entryNumber === pick.entryNumber) ? [] : [pick])
                 }}
               />
@@ -985,20 +999,24 @@ function TournamentPage({ tournamentId, me, reload, notify, navigate }: {
   </div>
 }
 
-function RaceCard({ race, picks, blockedReason, onToggle, titled = true }: {
+function RaceCard({ race, picks, blockedReason, heldEntry = null, onToggle, titled = true }: {
   race: Race
   picks: Pick[]
   blockedReason: string
+  heldEntry?: number | null
   onToggle: (pick: Pick) => void
   titled?: boolean
 }) {
+  const held = heldEntry == null ? null : race.entries.find((entry) => entry.number === heldEntry) || null
   return <article className="race">
     {titled && <h2>{race.name}</h2>}
     {titled && <p className="when">{raceNote(race)}</p>}
     {blockedReason && <p className="when">{blockedReason}</p>}
+    {!blockedReason && held && race.phase === 'open' && <p className="when">You're on #{held.number} {held.name}. You can add more to that horse.</p>}
     {[...race.entries].sort((a, b) => a.number - b.number).map((entry) => {
       const selected = picks.some((pick) => pick.eventId === race.id && pick.entryNumber === entry.number)
-      const open = race.phase === 'open' && !blockedReason
+      const mine = heldEntry === entry.number
+      const open = race.phase === 'open' && !blockedReason && (heldEntry == null || mine)
       const won = race.phase === 'settled' && race.winner === entry.number
       return <button
         key={entry.number}
@@ -1016,7 +1034,7 @@ function RaceCard({ race, picks, blockedReason, onToggle, titled = true }: {
       >
         <span className="silk" style={{ background: silkColor(entry.number) }}>{entry.number}</span>
         <span>
-          <span className="name">{entry.name}{won && <span className="tag">Winner</span>}</span>
+          <span className="name">{entry.name}{won && <span className="tag">Winner</span>}{mine && !won && <span className="tag">Your pick</span>}</span>
           {(entry.ageSex || entry.jockey) && <span className="meta">{[entry.ageSex, entry.jockey].filter(Boolean).join(' ')}</span>}
         </span>
         <span className="odds num">{oddsLabel(entry.odds)}</span>
@@ -1411,9 +1429,13 @@ function maxOdds(trainer: Trainer) {
   return values.length ? Math.max(...values) : null
 }
 
-function blockedEvents(me: Me) {
+// Races the trainer can't bet on. A single ticket only blocks parlays and
+// pick'em cards: another single on the same horse tops it up (see heldHorses).
+function blockedEvents(me: Me, { forSingle = false } = {}) {
   const reasons = new Map<string, string>()
-  for (const ticket of me.openTickets) reasons.set(ticket.eventId, 'Already on a single ticket')
+  if (!forSingle) {
+    for (const ticket of me.openTickets) reasons.set(ticket.eventId, 'Already on a single ticket')
+  }
   for (const parlay of me.openParlays) {
     for (const leg of parlay.legs) {
       if (leg.status === 'skipped') continue
@@ -1428,6 +1450,16 @@ function blockedEvents(me: Me) {
     }
   }
   return reasons
+}
+
+// The horse each race's single tickets are on. The bot only takes more
+// singles on that same horse, from Discord or the web.
+function heldHorses(me: Me) {
+  const held = new Map<string, number>()
+  for (const ticket of me.openTickets) {
+    if (!held.has(ticket.eventId)) held.set(ticket.eventId, ticket.entryNumber)
+  }
+  return held
 }
 
 function groupSingles(tickets: OpenTicket[]) {
