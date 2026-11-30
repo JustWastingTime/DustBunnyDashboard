@@ -4,6 +4,7 @@ import { CharacterFields, CharacterStats, UmaTypeField } from './CharacterFields
 import { Area, Choice, DiffPreview, SaveBar, Text, useLoadedEntry } from './entryForm'
 import { UMA_RARITIES } from './icons'
 import { RecordPortrait } from './RecordPortrait'
+import { SkillField } from './SkillTip'
 
 export function CharacterEditor({ entryKey, creating, owner, navigate }: {
   entryKey?: string
@@ -53,7 +54,7 @@ export function CharacterEditor({ entryKey, creating, owner, navigate }: {
         </div>
         <Text label="Costume" value={String(draft.costume || '')} disabled={!owner} onChange={(costume) => set({ costume })} />
         <CharacterStats draft={draft} owner={owner} onChange={loaded.setEntry} />
-        <Text label="Unique skill" value={String(draft.unique || '')} disabled={!owner} onChange={(unique) => set({ unique })} />
+        <SkillField label="Unique skill" value={String(draft.unique || '')} disabled={!owner} onChange={(unique) => set({ unique })} />
         <CharacterFields draft={draft} owner={owner} onChange={loaded.setEntry} />
         <Area label="Aliases" value={aliasesText(draft.aliases)} disabled={!owner} onChange={(value) => set({ aliases: value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
         <Text label="URL" value={String(draft.url || '')} disabled={!owner} onChange={(url) => set({ url })} />
