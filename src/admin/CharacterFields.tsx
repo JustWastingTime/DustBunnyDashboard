@@ -2,6 +2,8 @@ import { useEffect, useId, useState } from 'react'
 import { adminApi } from './api'
 import { SUPPORT_ICONS, UMA_TYPES } from './icons'
 import { SkillTip } from './SkillTip'
+import { RacePicker } from './RacePicker'
+import { displayGrade, type RaceOption } from './lib/raceSearch'
 
 const STATS = ['speed', 'stamina', 'power', 'guts', 'wit'] as const
 const GRADES = ['A', 'B', 'C', 'D', 'E', 'F', 'G']
@@ -9,8 +11,6 @@ const TERRAIN = ['Turf', 'Dirt']
 const DISTANCE = ['Sprint', 'Mile', 'Medium', 'Long']
 const STYLE = ['Front', 'Pace', 'Late', 'End']
 const STAT_CAP = 30
-
-type RaceOption = { id: string; name: string; grade: string; date: string }
 
 export function readStatBonuses(raw: unknown) {
   const source = Array.isArray(raw) ? raw[0] : raw
@@ -236,7 +236,7 @@ function StringList({ label, values, suggestions, disabled, onChange }: {
 }
 
 function raceLabel(race: RaceOption) {
-  return [race.grade, race.name, race.date].filter(Boolean).join(' · ')
+  return [displayGrade(race.grade), race.name, race.date].filter(Boolean).join(' · ')
 }
 
 function RaceList({ isOriginal, values, inherited, races, disabled, onChange }: {
@@ -247,7 +247,8 @@ function RaceList({ isOriginal, values, inherited, races, disabled, onChange }: 
   disabled: boolean
   onChange: (values: string[]) => void
 }) {
-  const known = new Set(races.map((race) => race.id))
+  const [focusIndex, setFocusIndex] = useState(-1)
+  const taken = new Set(values.filter(Boolean))
   const labelFor = (id: string) => {
     const race = races.find((item) => item.id === id)
     return race ? raceLabel(race) : id
@@ -263,18 +264,20 @@ function RaceList({ isOriginal, values, inherited, races, disabled, onChange }: 
     )}
     {values.map((value, index) => (
       <div className="string-row" key={`race-${index}`}>
-        <select value={value} onChange={(event) => {
-          const next = [...values]
-          next[index] = event.target.value
-          onChange(next)
-        }}>
-          <option value="">Select a race</option>
-          {value && !known.has(value) && <option value={value}>{value}</option>}
-          {races.map((race) => <option key={race.id} value={race.id}>{raceLabel(race)}</option>)}
-        </select>
+        <RacePicker
+          value={value}
+          races={races}
+          taken={taken}
+          autoFocus={index === focusIndex}
+          onChange={(id) => {
+            const next = [...values]
+            next[index] = id
+            onChange(next)
+          }}
+        />
         <button type="button" onClick={() => onChange(values.filter((_, item) => item !== index))}>Remove</button>
       </div>
     ))}
-    <button type="button" onClick={() => onChange([...values, ''])}>Add race</button>
+    <button type="button" onClick={() => { setFocusIndex(values.length); onChange([...values, '']) }}>Add race</button>
   </fieldset>
 }
