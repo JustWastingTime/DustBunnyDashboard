@@ -3,7 +3,8 @@ import { AdminError, adminApi } from './api'
 import { ActivationMapEditor } from './ActivationMapEditor'
 import { suggestActivationMap } from './lib/activationMap'
 import { convertConditions } from './lib/convertConditions'
-import { Area, Choice, DiffPreview, SaveBar, Text, lines, splitLines, useLoadedEntry } from './entryForm'
+import { Area, Choice, Collapsible, DiffPreview, SaveBar, Text, lines, splitLines, useLoadedEntry } from './entryForm'
+import { hintOf, plural } from './lib/summary'
 import { SKILL_CATEGORIES, SKILL_RARITIES } from './icons'
 import { SkillMapPreview } from './tools/SkillMapPreview'
 
@@ -76,64 +77,82 @@ export function SkillEditor({ entryKey, creating, owner, navigate }: {
     } finally { setBusy(false) }
   }
 
-  return <section className="admin-editor">
-    <h1>{creating ? 'New skill' : String(draft.skill_name || 'Skill')}</h1>
-    {loaded.error && <p className="notice error">{loaded.error}</p>}
-    <div className="admin-row">
+  const aliases = Array.isArray(draft.aliases) ? draft.aliases.length : 0
+  return <section className="admin-editor with-card">
+    <div className="editor-top">
+      <h1>{creating ? 'New skill' : String(draft.skill_name || 'Skill')}</h1>
       <button type="button" onClick={() => { setRawMode(!rawMode); setRawText(JSON.stringify(draft, null, 2)) }}>{rawMode ? 'Form' : 'Raw JSON'}</button>
     </div>
-    {rawMode ? <Area label="JSON" value={rawText} disabled={!owner} onChange={setRawText} /> : <div className="admin-grid">
-      <Text label="Name" value={String(draft.skill_name || '')} disabled={!owner} onChange={(skill_name) => set({ skill_name })} />
-      <Area label="Description" value={String(draft.description || '')} disabled={!owner} onChange={(description) => set({ description })} />
-      <div className="field-pair">
-        <Choice label="Rarity" value={String(draft.rarity || 'normal')} options={SKILL_RARITIES} disabled={!owner} onChange={(rarity) => set({ rarity })} />
-        <Choice label="Category" value={String(draft.category || 'speed')} options={SKILL_CATEGORIES} disabled={!owner} onChange={(category) => set({ category })} />
+    {loaded.error && <p className="notice error">{loaded.error}</p>}
+    <div className="editor-desk">
+      <div className="editor-form">
+        {rawMode ? <Area label="JSON" value={rawText} disabled={!owner} onChange={setRawText} /> : <>
+          <section className="admin-section">
+            <h2>Basics</h2>
+            <div className="field-grid">
+              <Text label="Name" className="span-2" value={String(draft.skill_name || '')} disabled={!owner} onChange={(skill_name) => set({ skill_name })} />
+              <Choice label="Rarity" value={String(draft.rarity || 'normal')} options={SKILL_RARITIES} disabled={!owner} onChange={(rarity) => set({ rarity })} />
+              <Choice label="Category" value={String(draft.category || 'speed')} options={SKILL_CATEGORIES} disabled={!owner} onChange={(category) => set({ category })} />
+              <SkillNameField label="Upgrade" value={String(draft.upgrade || '')} names={skillNames} disabled={!owner} onChange={(upgrade) => setNameLink('upgrade', upgrade)} />
+              <SkillNameField label="Downgrade" value={String(draft.downgrade || '')} names={skillNames} disabled={!owner} onChange={(downgrade) => setNameLink('downgrade', downgrade)} />
+              <Text label="Gametora ID" value={String(draft.gametora_id || '')} disabled={!owner} onChange={(gametora_id) => set({ gametora_id })} />
+              <Area label="Description" className="span-full short-area" value={String(draft.description || '')} disabled={!owner} onChange={(description) => set({ description })} />
+            </div>
+          </section>
+          <section className="admin-section">
+            <h2>Effects {owner && <button type="button" onClick={() => set({ effect: [...effects, { description: '', conditions: [] }] })}>Add effect</button>}</h2>
+            {effects.length === 0 && <p className="muted">No effects yet.</p>}
+            {effects.map((effect, index) => (
+              <fieldset key={index} className="effect-card">
+                <legend>Effect {index + 1}</legend>
+                <Text label="Description" value={String(effect.description || '')} disabled={!owner} onChange={(description) => writeEffect(index, { description })} />
+                <div className="field-pair">
+                  <Area label="Preconditions (one per line)" className="short-area" value={lines(effect.preconditions)} disabled={!owner} onChange={(value) => writeEffect(index, { preconditions: splitLines(value) })} />
+                  <Area label="Conditions (one per line)" className="short-area" value={lines(effect.conditions)} disabled={!owner} onChange={(value) => writeEffect(index, { conditions: splitLines(value) })} />
+                </div>
+                <details className="condition-paste">
+                  <summary>Paste condition code</summary>
+                  <Area label="Condition code" value={codeByEffect[index] || ''} disabled={!owner} onChange={(value) => setCodeByEffect((current) => ({ ...current, [index]: value }))} />
+                  {owner && <button type="button" onClick={() => {
+                    const code = codeByEffect[index] || ''
+                    const converted = convertConditions(code)
+                    const next = effects.slice()
+                    next[index] = { ...effect, conditions: converted.lines }
+                    const map = suggestActivationMap(code)
+                    set({ effect: next, ...(map ? { activation_map: map } : {}) })
+                  }}>Convert to English</button>}
+                </details>
+              </fieldset>
+            ))}
+          </section>
+          <ActivationMapEditor value={draft.activation_map} disabled={!owner} onChange={(activation_map) => set({ activation_map })} />
+          <Collapsible title="Aliases & review" hint={hintOf([plural(aliases, 'alias', 'aliases'), String(draft.review || '').trim() && 'review'])}>
+            <div className="field-pair">
+              <Area label="Aliases (one per line)" value={lines(draft.aliases)} disabled={!owner} onChange={(value) => set({ aliases: splitLines(value) })} />
+              <Area label="Review" value={String(draft.review || '')} disabled={!owner} onChange={(review) => set({ review })} />
+            </div>
+          </Collapsible>
+        </>}
+        <SkillMapPreview skill={draft} />
       </div>
-      <div className="field-pair">
-        <SkillNameField label="Upgrade" value={String(draft.upgrade || '')} names={skillNames} disabled={!owner} onChange={(upgrade) => setNameLink('upgrade', upgrade)} />
-        <SkillNameField label="Downgrade" value={String(draft.downgrade || '')} names={skillNames} disabled={!owner} onChange={(downgrade) => setNameLink('downgrade', downgrade)} />
+      <div className="editor-rail">
+        <section className="admin-section">
+          <h2>Changes</h2>
+          <DiffPreview before={original} after={draft} />
+          <SaveBar owner={owner && Boolean(loaded.blobSha)} message={message} setMessage={setMessage} busy={busy} onSave={save} warnings={warnings} conflict={conflict} reload={loaded.reload} onDelete={!creating && owner ? async () => {
+            if (!window.confirm('Delete this skill from GitHub?')) return
+            setBusy(true)
+            try {
+              await adminApi.remove('skills', entryKey || '', loaded.blobSha, message || `admin: delete skill ${entryKey}`)
+              navigate('/admin/skills')
+            } catch (reason) {
+              if (reason instanceof AdminError && reason.status === 409) setConflict(reason.message)
+              else loaded.setError(reason instanceof Error ? reason.message : String(reason))
+            } finally { setBusy(false) }
+          } : undefined} />
+        </section>
       </div>
-      <Text label="Gametora ID" value={String(draft.gametora_id || '')} disabled={!owner} onChange={(gametora_id) => set({ gametora_id })} />
-      <Area label="Aliases (one per line)" value={lines(draft.aliases)} disabled={!owner} onChange={(value) => set({ aliases: splitLines(value) })} />
-      <Area label="Review" value={String(draft.review || '')} disabled={!owner} onChange={(review) => set({ review })} />
-      {effects.map((effect, index) => (
-        <fieldset key={index} className="admin-grid">
-          <Text label={`Effect ${index + 1} description`} value={String(effect.description || '')} disabled={!owner} onChange={(description) => writeEffect(index, { description })} />
-          <Area label="Preconditions (one per line)" value={lines(effect.preconditions)} disabled={!owner} onChange={(value) => writeEffect(index, { preconditions: splitLines(value) })} />
-          <Area label="Conditions" value={lines(effect.conditions)} disabled={!owner} onChange={(value) => writeEffect(index, { conditions: splitLines(value) })} />
-          <details className="condition-paste">
-            <summary>Paste condition code</summary>
-            <Area label="Condition code" value={codeByEffect[index] || ''} disabled={!owner} onChange={(value) => setCodeByEffect((current) => ({ ...current, [index]: value }))} />
-            {owner && <button type="button" onClick={() => {
-              const code = codeByEffect[index] || ''
-              const converted = convertConditions(code)
-              const next = effects.slice()
-              next[index] = { ...effect, conditions: converted.lines }
-              const map = suggestActivationMap(code)
-              set({ effect: next, ...(map ? { activation_map: map } : {}) })
-            }}>Convert to English</button>}
-          </details>
-        </fieldset>
-      ))}
-      {owner && <button type="button" onClick={() => set({ effect: [...effects, { description: '', conditions: [] }] })}>Add effect</button>}
-      <ActivationMapEditor value={draft.activation_map} disabled={!owner} onChange={(activation_map) => set({ activation_map })} />
-    </div>}
-    <SkillMapPreview skill={draft} />
-    <section className="admin-section">
-      <h2>Changes</h2>
-      <DiffPreview before={original} after={draft} />
-      <SaveBar owner={owner && Boolean(loaded.blobSha)} message={message} setMessage={setMessage} busy={busy} onSave={save} warnings={warnings} conflict={conflict} reload={loaded.reload} onDelete={!creating && owner ? async () => {
-      if (!window.confirm('Delete this skill from GitHub?')) return
-      setBusy(true)
-      try {
-        await adminApi.remove('skills', entryKey || '', loaded.blobSha, message || `admin: delete skill ${entryKey}`)
-        navigate('/admin/skills')
-      } catch (reason) {
-        if (reason instanceof AdminError && reason.status === 409) setConflict(reason.message)
-        else loaded.setError(reason instanceof Error ? reason.message : String(reason))
-      } finally { setBusy(false) }
-    } : undefined} />
-    </section>
+    </div>
   </section>
 }
 

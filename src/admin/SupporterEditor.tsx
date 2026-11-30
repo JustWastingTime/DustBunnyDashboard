@@ -138,17 +138,17 @@ export function SupporterEditor({ entryKey, creating, owner, navigate }: {
       {rawMode ? <Area label="JSON" value={rawText} disabled={!owner} onChange={setRawText} /> : <div className="editor-form">
         <section className="admin-section">
           <h2>Core card properties</h2>
-          <Text label="ID" value={String(draft.id || '')} disabled={!owner} onChange={(id) => set({ id })} />
-          <div className="field-pair">
+          <div className="field-grid">
+            <Text label="ID" value={String(draft.id || '')} disabled={!owner} onChange={(id) => set({ id })} />
             <Text label="Card name" value={cardName} disabled={!owner} onChange={(card_name) => set({ card_name })} />
             <Text label="Character" value={character} disabled={!owner} onChange={(character_name) => set({ character_name })} />
+            <div className="field-pair">
+              <Choice label="Rarity" value={String(draft.rarity || 'r')} options={SUPPORT_RARITIES} disabled={!owner} onChange={(rarity) => set({ rarity })} />
+              <Choice label="Type" value={category || 'speed'} options={SUPPORT_TYPES.map((item) => ({ value: item.id, label: item.label }))} disabled={!owner} onChange={(next) => set({ category: next })} />
+            </div>
+            <Text label="Gametora support URL" className="span-2" value={String(draft.url || '')} disabled={!owner} onChange={(url) => set({ url })} />
+            <Text label="Thumbnail asset URL" className="span-2" value={String(draft.thumbnail || '')} disabled={!owner} onChange={(thumbnail) => set({ thumbnail })} />
           </div>
-          <div className="field-pair">
-            <Choice label="Rarity" value={String(draft.rarity || 'r')} options={SUPPORT_RARITIES} disabled={!owner} onChange={(rarity) => set({ rarity })} />
-            <Choice label="Support type" value={category || 'speed'} options={SUPPORT_TYPES.map((item) => ({ value: item.id, label: item.label }))} disabled={!owner} onChange={(next) => set({ category: next })} />
-          </div>
-          <Text label="Gametora support URL" value={String(draft.url || '')} disabled={!owner} onChange={(url) => set({ url })} />
-          <Text label="Thumbnail asset URL" value={String(draft.thumbnail || '')} disabled={!owner} onChange={(thumbnail) => set({ thumbnail })} />
           <TagList label="Aliases" values={asList(draft.aliases)} disabled={!owner} onChange={(aliases) => set({ aliases })} />
         </section>
         <section className="admin-section">
