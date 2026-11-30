@@ -77,6 +77,7 @@ This app is meant to be forked. Bunny-specific names live in config and a few as
 1. **Clubs** — replace `config/clubs.json` with your uma.moe circle IDs, display names, daily targets, and whether promotion is enabled.
 2. **Managers** — put your Discord user IDs and those circle IDs in `config/access.json`.
 3. **Branding** — edit `config/site.json` (`siteTitle`, `siteName`, `networkName`, `description`, `publicEyebrow`, apply copy, Discord webhook footer, tenure note). Also update `index.html` title/description for the first paint before JS loads.
+   Link previews for `/gamba` and `/admin` come from `src/pageMeta.ts`: the build writes `gamba.html` and `admin.html` with those tags, and the server sends them for those routes.
 4. **Icons** — replace `public/favicon.svg` and `public/apple-touch-icon.png`.
 5. **Session cookie** — change `sessionCookie` in `config/site.json` so logins do not collide with another network’s site.
 6. **Env** — your own Neon `DATABASE_URL`, Discord OAuth app + callback URL, `SESSION_SECRET`, `UMA_API_KEY`, `SITE_URL`, optional apply webhook.

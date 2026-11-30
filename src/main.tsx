@@ -4,10 +4,13 @@ import './index.css'
 import App from './App.tsx'
 import { site } from './site'
 import { applySiteTheme } from './themes'
+import { sectionForPath, sectionMeta } from './pageMeta'
 
-document.title = site.siteTitle
-document.querySelector('meta[name="description"]')?.setAttribute('content', site.description)
-document.querySelector('meta[name="theme-color"]')?.setAttribute('content', site.themeColor)
+const section = sectionForPath(window.location.pathname)
+const page = section ? sectionMeta[section] : { title: site.siteTitle, description: site.description, themeColor: site.themeColor }
+document.title = page.title
+document.querySelector('meta[name="description"]')?.setAttribute('content', page.description)
+document.querySelector('meta[name="theme-color"]')?.setAttribute('content', page.themeColor)
 applySiteTheme()
 
 createRoot(document.getElementById('root')!).render(

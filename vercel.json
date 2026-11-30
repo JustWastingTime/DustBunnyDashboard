@@ -3,6 +3,10 @@
   "outputDirectory": "dist",
   "framework": null,
   "rewrites": [
+    { "source": "/gamba", "destination": "/gamba.html" },
+    { "source": "/gamba/(.*)", "destination": "/gamba.html" },
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin/(.*)", "destination": "/admin.html" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "functions": {
