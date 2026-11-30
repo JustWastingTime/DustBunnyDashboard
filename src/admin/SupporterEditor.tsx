@@ -4,6 +4,7 @@ import { parseEvents } from './lib/parseEvents'
 import { Area, Choice, DiffPreview, SaveBar, Text, useLoadedEntry } from './entryForm'
 import { CARD_EVENT_STATUS, SUPPORT_ICONS, SUPPORT_RARITIES, SUPPORT_TYPES } from './icons'
 import { RecordPortrait } from './RecordPortrait'
+import { SkillTip } from './SkillTip'
 
 const LEVELS = ['LB0', 'LB1', 'LB2', 'LB3', 'MLB']
 const DOTS = ['#5ee0a0', '#7eb6ff', '#e7c56a', '#c9a6ff']
@@ -206,8 +207,8 @@ export function SupporterEditor({ entryKey, creating, owner, navigate }: {
         <section className="admin-section">
           <h2>Associated skills</h2>
           <div className="field-pair skill-pair">
-            <TagList label="Support skills" values={asList(draft.support_skills)} suggestions={skillNames} disabled={!owner} onChange={(support_skills) => set({ support_skills })} />
-            <TagList label="Event skills" values={asList(draft.event_skills)} suggestions={skillNames} disabled={!owner} onChange={(event_skills) => set({ event_skills })} />
+            <TagList skills label="Support skills" values={asList(draft.support_skills)} suggestions={skillNames} disabled={!owner} onChange={(support_skills) => set({ support_skills })} />
+            <TagList skills label="Event skills" values={asList(draft.event_skills)} suggestions={skillNames} disabled={!owner} onChange={(event_skills) => set({ event_skills })} />
           </div>
         </section>
         <section className="admin-section">
@@ -265,8 +266,10 @@ export function SupporterEditor({ entryKey, creating, owner, navigate }: {
   </section>
 }
 
-function TagList({ label, values, suggestions, disabled, onChange }: {
+function TagList({ label, values, suggestions, disabled, skills, onChange }: {
   label: string
+  /** Show each tag's skill tooltip; the × removes it. */
+  skills?: boolean
   values: string[]
   suggestions?: string[]
   disabled?: boolean
@@ -282,9 +285,15 @@ function TagList({ label, values, suggestions, disabled, onChange }: {
   }
   return <label className="admin-field">{label}
     <div className="tag-box">
-      {values.map((item, index) => (
-        <button key={`${item}-${index}`} type="button" className="tag" disabled={disabled} onClick={() => onChange(values.filter((_, itemIndex) => itemIndex !== index))}>{item} ×</button>
-      ))}
+      {values.map((item, index) => {
+        const remove = () => onChange(values.filter((_, itemIndex) => itemIndex !== index))
+        return skills
+          ? <span key={`${item}-${index}`} className="tag skill-tag">
+            <SkillTip name={item}>{item}</SkillTip>
+            {!disabled && <button type="button" aria-label={`Remove ${item}`} onClick={remove}>×</button>}
+          </span>
+          : <button key={`${item}-${index}`} type="button" className="tag" disabled={disabled} onClick={remove}>{item} ×</button>
+      })}
       <input
         value={text}
         list={suggestions ? listId : undefined}
