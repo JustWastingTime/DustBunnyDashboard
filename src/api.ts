@@ -49,7 +49,11 @@ export const api = {
     site?: { guildId: string; slug: string | null }
     /** Site owners and server admins may change the URL name. */
     canRenameSite?: boolean
+    /** Premium server: image leaderboards and the full monthly report. */
+    premium?: boolean
   }>('/api/clubs'),
+  staffChannels: () =>
+    request<{ channels: import('./types').DiscordChannel[]; error?: string }>('/api/clubs/channels'),
   staffMemberProfile: (umaId: string) =>
     request<import('./types').TrainerMiniProfile>(`/api/clubs?profile=${encodeURIComponent(umaId)}`),
   staffUpdateClub: (circleId: string, body: unknown) =>
@@ -87,10 +91,19 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ site: true, slug }),
     }),
-  staffSaveLeaderboard: (circleId: string, columns: { showTotal: boolean; showAvg: boolean; showToday: boolean }) =>
-    request<{ circleId: string }>('/api/clubs', {
+  /** Discord posting for one club. Only the fields sent are changed. */
+  staffSaveLeaderboard: (circleId: string, patch: import('./types').ClubPostingPatch) =>
+    request<{
+      circleId: string
+      showTotal: boolean
+      showAvg: boolean
+      showToday: boolean
+      leaderboardFormat: import('./types').LeaderboardFormat
+      reportChannelId: string | null
+      leaderboardChannelId: string | null
+    }>('/api/clubs', {
       method: 'PUT',
-      body: JSON.stringify({ leaderboard: true, circleId, ...columns }),
+      body: JSON.stringify({ leaderboard: true, circleId, ...patch }),
     }),
   staffAddStaff: (body: { discordId: string; label?: string }) =>
     request<{ staff: { discordId: string; label: string; source: 'staff'; clubIds: string[] } }>('/api/clubs', {
