@@ -380,3 +380,18 @@ details.collapsible { display: block; }
   .race-picker-name { flex: 1; white-space: normal; }
   .race-picker-list li small { flex-basis: 100%; box-sizing: border-box; margin-left: 0; padding-left: 2.4rem; white-space: normal; }
 }
+
+/* Premium servers: club site panel inside the edit row */
+.site-panel { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); display: grid; gap: .6rem; }
+.site-panel h3, .site-panel h4 { margin: 0; }
+.site-panel h4 { margin-top: .4rem; }
+.site-panel .small { font-size: .8rem; margin: 0; }
+.site-url, .site-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: end; }
+.site-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+.slug-input { display: flex; align-items: center; gap: .3rem; }
+.slug-input input { flex: 1; }
+.data-table.compact td, .data-table.compact th { padding: .35rem .5rem; }
+.link-button { background: none; border: 0; padding: 0; color: var(--accent, inherit); text-decoration: underline; cursor: pointer; font: inherit; }
+@media (max-width: 720px) {
+  .site-url, .site-add { grid-template-columns: 1fr; }
+}

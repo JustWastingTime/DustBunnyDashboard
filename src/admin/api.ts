@@ -75,7 +75,20 @@ export type PremiumGuild = {
   note: string
   endsAt: string | null
   slug?: string | null
+  /** False when premium was turned on before sites were created automatically. */
+  hasSite?: boolean
   clubCount?: number
+}
+
+export type SiteManager = { discordId: string; label: string; role: 'owner' | 'manager'; clubIds?: string[] | null }
+
+export type PremiumSite = {
+  guildId: string
+  exists: boolean
+  slug: string | null
+  path: string
+  siteName: string
+  managers: SiteManager[]
 }
 
 export type ClubGuild = {
@@ -118,6 +131,9 @@ export const adminApi = {
   premium: () => adminFetch<{ guilds: PremiumGuild[] }>('/api/admin/premium'),
   setPremium: (guildId: string, body: { enabled?: boolean; note?: string; endsAt?: string | null; extendMonth?: boolean }) =>
     adminFetch<{ guildId: string; premium: boolean; note: string; endsAt: string | null }>(`/api/admin/premium/${guildId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  premiumSite: (guildId: string) => adminFetch<PremiumSite>(`/api/admin/premium/${guildId}/site`),
+  setPremiumSite: (guildId: string, body: { slug?: string; managers?: SiteManager[] }) =>
+    adminFetch<PremiumSite>(`/api/admin/premium/${guildId}/site`, { method: 'PUT', body: JSON.stringify(body) }),
   clubs: () => adminFetch<{ guilds: ClubGuild[] }>('/api/admin/clubs'),
   refreshCache: () => adminFetch<{ ok: true; events?: number }>('/api/admin/cache/refresh', { method: 'POST', body: '{}' }),
   gambaEvents: () => adminFetch<{ events: Array<{ id: string; name: string; status: string; phase?: string; startsAt: string | null; endsAt: string | null; file: string; entryCount: number; availability?: string; listing?: string }> }>('/api/admin/gamba-events'),

@@ -46,6 +46,9 @@ export const api = {
     theme?: string
     applyWebhookUrl?: string
     staff?: Array<{ discordId: string; label: string; source: 'owner' | 'staff'; clubIds: string[] }>
+    site?: { guildId: string; slug: string | null }
+    /** Site owners and server admins may change the URL name. */
+    canRenameSite?: boolean
   }>('/api/clubs'),
   staffMemberProfile: (umaId: string) =>
     request<import('./types').TrainerMiniProfile>(`/api/clubs?profile=${encodeURIComponent(umaId)}`),
@@ -78,6 +81,11 @@ export const api = {
     request<{ applyWebhookUrl: string }>('/api/clubs', {
       method: 'PUT',
       body: JSON.stringify({ site: true, applyWebhookUrl }),
+    }),
+  staffSaveSlug: (slug: string) =>
+    request<{ slug: string | null; path: string }>('/api/clubs', {
+      method: 'PUT',
+      body: JSON.stringify({ site: true, slug }),
     }),
   staffSaveLeaderboard: (circleId: string, columns: { showTotal: boolean; showAvg: boolean; showToday: boolean }) =>
     request<{ circleId: string }>('/api/clubs', {

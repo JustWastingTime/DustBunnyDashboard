@@ -963,6 +963,8 @@ function StaffNetworkSettings({
   theme,
   clubs,
   applyWebhookUrl,
+  site,
+  canRenameSite,
   reload,
 }: {
   members: Member[]
@@ -971,6 +973,8 @@ function StaffNetworkSettings({
   theme: string
   clubs: Club[]
   applyWebhookUrl: string
+  site: { guildId: string; slug: string | null } | null
+  canRenameSite: boolean
   reload: () => Promise<void>
 }) {
   const [message, setMessage] = useState('')
@@ -1037,6 +1041,21 @@ function StaffNetworkSettings({
     }
   }
 
+  const saveSlug = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const slug = String(new FormData(event.currentTarget).get('slug') || '').trim()
+    if (slug && !confirm(`Change this site's address to /g/${slug.toLowerCase()}? The old link will stop working.`)) return
+    setBusy(true)
+    try {
+      const saved = await api.staffSaveSlug(slug)
+      // The address this page is on just changed, so move to the same page at the new one.
+      window.location.assign(`${saved.path}${restPath(window.location.pathname)}${window.location.search}`)
+    } catch (reason) {
+      setMessage((reason as Error).message)
+      setBusy(false)
+    }
+  }
+
   const saveWebhook = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const url = String(new FormData(event.currentTarget).get('applyWebhookUrl') || '').trim()
@@ -1095,6 +1114,22 @@ function StaffNetworkSettings({
         ))}
       </div>
     </section>
+    {canRenameSite && site && <section className="panel">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Address</p>
+          <h2>Site URL</h2>
+          <p>Give the site a name instead of the server number, for example <code>/g/dust-bunny</code>. Use 3 to 32 letters, numbers or dashes. Leave it empty to go back to the server number.</p>
+        </div>
+      </div>
+      <form className="form-stack" key={site.slug || ''} onSubmit={saveSlug}>
+        <label>URL name
+          <input name="slug" defaultValue={site.slug || ''} placeholder={site.guildId} maxLength={40} autoComplete="off" spellCheck={false} />
+        </label>
+        <p className="muted">Current address: <code>/g/{site.slug || site.guildId}</code>. Renaming breaks old links, so update any you've shared.</p>
+        <div className="button-row"><button className="primary" disabled={busy}>Save URL</button></div>
+      </form>
+    </section>}
     <section className="panel">
       <div className="section-heading">
         <div>
@@ -2187,6 +2222,8 @@ function StaffPage() {
   const [staffPeople, setStaffPeople] = useState<Array<{ discordId: string; label: string; source: 'owner' | 'staff'; clubIds: string[] }>>([])
   const [theme, setTheme] = useState('blossom')
   const [applyWebhookUrl, setApplyWebhookUrl] = useState('')
+  const [siteInfo, setSiteInfo] = useState<{ guildId: string; slug: string | null } | null>(null)
+  const [canRenameSite, setCanRenameSite] = useState(false)
   const [profileUmaId, setProfileUmaId] = useState<string | null>(null)
   const [boardStatus, setBoardStatus] = useState('draft')
   const [error, setError] = useState('')
@@ -2225,6 +2262,8 @@ function StaffPage() {
       applySiteTheme(clubPayload.theme)
     }
     setApplyWebhookUrl(clubPayload.applyWebhookUrl || '')
+    setSiteInfo(clubPayload.site ? { guildId: clubPayload.site.guildId, slug: clubPayload.site.slug || null } : null)
+    setCanRenameSite(clubPayload.canRenameSite === true)
     setAssignments(plan.assignments)
     setBoardStatus(plan.board.status || 'draft')
     setBlacklist(blocked.entries)
@@ -2363,6 +2402,8 @@ function StaffPage() {
           theme={theme}
           clubs={clubs}
           applyWebhookUrl={applyWebhookUrl}
+          site={siteInfo}
+          canRenameSite={canRenameSite}
           reload={safeReload}
         />
         <StaffClubSettings clubs={clubs} reload={safeReload} />
