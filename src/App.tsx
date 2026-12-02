@@ -7,7 +7,7 @@ import {
 import { api } from './api'
 import { assessMember } from './assess'
 import { MemberProfileModal } from './MemberProfile'
-import type { Applicant, Assignment, Band, BlacklistEntry, Club, DashboardState, Member, MemberDirectoryRow, PublicData, Status } from './types'
+import type { Applicant, Assignment, Band, BlacklistEntry, Club, ClubPostingPatch, DashboardState, DiscordChannel, LeaderboardFormat, Member, MemberDirectoryRow, PublicData, Status } from './types'
 import { site, applyRuntimeSite } from './site'
 import { applySiteTheme, THEMES } from './themes'
 import { AdminApp } from './admin/AdminApp'
@@ -956,7 +956,27 @@ function StaffApplicants({
   </section>
 }
 
-function StaffNetworkSettings({
+type StaffPerson = { discordId: string; label: string; source: 'owner' | 'staff'; clubIds: string[] }
+type SettingsSection = 'clubs' | 'site' | 'staff'
+
+const SETTINGS_SECTIONS: Array<{ id: SettingsSection; label: string; hint: string }> = [
+  { id: 'clubs', label: 'Clubs', hint: 'Requirements, looks and Discord posts' },
+  { id: 'site', label: 'Site', hint: 'Theme, address and applications' },
+  { id: 'staff', label: 'Staff', hint: 'Who can open this page' },
+]
+
+const SETTINGS_SECTION_KEY = 'tazuna-staff-settings-section'
+
+function readSettingsSection(): SettingsSection {
+  try {
+    const saved = window.sessionStorage.getItem(SETTINGS_SECTION_KEY)
+    return SETTINGS_SECTIONS.some((item) => item.id === saved) ? saved as SettingsSection : 'clubs'
+  } catch {
+    return 'clubs'
+  }
+}
+
+function StaffSettings({
   members,
   directory,
   staff,
@@ -965,19 +985,560 @@ function StaffNetworkSettings({
   applyWebhookUrl,
   site,
   canRenameSite,
+  premium,
   reload,
 }: {
   members: Member[]
   directory: MemberDirectoryRow[]
-  staff: Array<{ discordId: string; label: string; source: 'owner' | 'staff'; clubIds: string[] }>
+  staff: StaffPerson[]
   theme: string
   clubs: Club[]
   applyWebhookUrl: string
   site: { guildId: string; slug: string | null } | null
   canRenameSite: boolean
+  premium: boolean
   reload: () => Promise<void>
 }) {
-  const [message, setMessage] = useState('')
+  const [section, setSection] = useState<SettingsSection>(readSettingsSection)
+  const choose = (next: SettingsSection) => {
+    setSection(next)
+    try { window.sessionStorage.setItem(SETTINGS_SECTION_KEY, next) } catch { /* private mode */ }
+  }
+  return <div className="settings-page">
+    <nav className="settings-nav" aria-label="Settings sections">
+      {SETTINGS_SECTIONS.map((item) => (
+        <button
+          type="button"
+          key={item.id}
+          className={section === item.id ? 'active' : ''}
+          aria-current={section === item.id ? 'page' : undefined}
+          onClick={() => choose(item.id)}
+        >
+          <strong>{item.label}</strong>
+          <small>{item.hint}</small>
+        </button>
+      ))}
+    </nav>
+    {section === 'clubs' && <ClubsSettings clubs={clubs} premium={premium} reload={reload} />}
+    {section === 'site' && (
+      <SiteSettings theme={theme} applyWebhookUrl={applyWebhookUrl} site={site} canRenameSite={canRenameSite} reload={reload} />
+    )}
+    {section === 'staff' && <StaffAccessSettings members={members} directory={directory} staff={staff} reload={reload} />}
+  </div>
+}
+
+/** One heading + body block inside a settings card. */
+function SettingsGroup({ title, hint, children, aside }: { title: string; hint?: ReactNode; children: ReactNode; aside?: ReactNode }) {
+  return <section className="settings-group">
+    <header>
+      <div>
+        <h3>{title}</h3>
+        {hint ? <p className="muted">{hint}</p> : null}
+      </div>
+      {aside}
+    </header>
+    {children}
+  </section>
+}
+
+function channelLabel(channels: DiscordChannel[], id?: string | null) {
+  if (!id) return ''
+  const found = channels.find((channel) => channel.id === id)
+  return found ? `#${found.name}` : `channel ${id}`
+}
+
+/** Text channels grouped by category, plus any fixed choices on top. */
+function ChannelSelect({
+  channels,
+  value,
+  onChange,
+  fixed,
+  name,
+  disabled,
+}: {
+  channels: DiscordChannel[]
+  value: string
+  onChange: (value: string) => void
+  fixed: Array<{ value: string; label: string }>
+  name: string
+  disabled?: boolean
+}) {
+  const groups = new Map<string, DiscordChannel[]>()
+  for (const channel of channels) {
+    const key = channel.category || ''
+    groups.set(key, [...(groups.get(key) || []), channel])
+  }
+  const known = fixed.some((item) => item.value === value) || channels.some((channel) => channel.id === value)
+  return <select name={name} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+    {fixed.map((item) => <option key={item.value || 'none'} value={item.value}>{item.label}</option>)}
+    {!known && value ? <option value={value}>Channel {value}</option> : null}
+    {[...groups.entries()].map(([category, list]) => (
+      category
+        ? <optgroup key={category} label={category}>{list.map((channel) => <option key={channel.id} value={channel.id}>#{channel.name}</option>)}</optgroup>
+        : list.map((channel) => <option key={channel.id} value={channel.id}>#{channel.name}</option>)
+    ))}
+  </select>
+}
+
+function ClubsSettings({ clubs, premium, reload }: { clubs: Club[]; premium: boolean; reload: () => Promise<void> }) {
+  const ordered = useMemo(() => byClubOrder(clubs), [clubs])
+  const [selectedId, setSelectedId] = useState<string | null>(ordered[0]?.circleId || null)
+  const [railMessage, setRailMessage] = useState('')
+  const [busyOrder, setBusyOrder] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [channels, setChannels] = useState<DiscordChannel[]>([])
+  const [channelError, setChannelError] = useState('')
+  const [channelsLoaded, setChannelsLoaded] = useState(false)
+  // Kept here, not in the editor: saving reloads the club, which remounts the editor.
+  const [editorMessage, setEditorMessage] = useState<{ circleId: string; text: string; error?: boolean } | null>(null)
+  const current = ordered.find((club) => club.circleId === selectedId) || ordered[0] || null
+
+  useEffect(() => {
+    let live = true
+    api.staffChannels()
+      .then((payload) => {
+        if (!live) return
+        setChannels(payload.channels || [])
+        setChannelError(payload.error || '')
+      })
+      .catch((reason) => { if (live) setChannelError((reason as Error).message) })
+      .finally(() => { if (live) setChannelsLoaded(true) })
+    return () => { live = false }
+  }, [])
+
+  const moveClub = async (circleId: string, direction: -1 | 1) => {
+    const ids = ordered.map((club) => club.circleId)
+    const index = ids.indexOf(circleId)
+    const nextIndex = index + direction
+    if (index < 0 || nextIndex < 0 || nextIndex >= ids.length) return
+    const next = [...ids]
+    ;[next[index], next[nextIndex]] = [next[nextIndex], next[index]]
+    setBusyOrder(true)
+    try {
+      await api.staffReorderClubs(next)
+      setRailMessage('Order saved.')
+      await reload()
+    } catch (reason) {
+      setRailMessage((reason as Error).message)
+    } finally {
+      setBusyOrder(false)
+    }
+  }
+
+  const addClub = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formEl = event.currentTarget
+    const circleId = String(new FormData(formEl).get('circleId') || '').trim()
+    setAdding(true)
+    try {
+      const club = await api.staffAddClub(circleId)
+      setRailMessage(`Added ${club.name}.`)
+      setSelectedId(club.circleId)
+      formEl.reset()
+      await reload()
+    } catch (reason) {
+      setRailMessage((reason as Error).message)
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  return <section className="panel settings-card club-settings">
+    <aside className="club-rail" aria-label="Clubs">
+      <div className="club-rail-head">
+        <h2>Clubs</h2>
+        <p className="muted">The order here is used on Home, Apply and the planner.</p>
+      </div>
+      <ol className="club-rail-list">
+        {ordered.map((club, index) => (
+          <li key={club.circleId} className={club.circleId === current?.circleId ? 'active' : ''}>
+            <button type="button" className="club-rail-pick" aria-pressed={club.circleId === current?.circleId} onClick={() => { setSelectedId(club.circleId); setEditorMessage(null) }}>
+              <span
+                className="club-rail-dot"
+                style={{ background: club.cardColor ? `linear-gradient(160deg, ${club.cardColor2 || club.cardColor}, ${club.cardColor})` : 'var(--club-card)' }}
+                aria-hidden="true"
+              />
+              <span className="club-rail-text">
+                <strong>{club.name}</strong>
+                <small>{club.rankGrade ? `${rankGradeLabel(club.rankGrade)} · ` : ''}{number.format(club.dailyTarget)} / day</small>
+              </span>
+            </button>
+            <span className="club-rail-order">
+              <button type="button" disabled={busyOrder || index === 0} aria-label={`Move ${club.name} up`} onClick={() => void moveClub(club.circleId, -1)}>▲</button>
+              <button type="button" disabled={busyOrder || index === ordered.length - 1} aria-label={`Move ${club.name} down`} onClick={() => void moveClub(club.circleId, 1)}>▼</button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <form className="club-rail-add" onSubmit={addClub}>
+        <label htmlFor="add-circle-id">Add a club</label>
+        <div className="inline-field">
+          <input id="add-circle-id" name="circleId" inputMode="numeric" pattern="\d+" required placeholder="uma.moe circle ID" />
+          <button className="primary" disabled={adding}>{adding ? 'Adding…' : 'Add'}</button>
+        </div>
+      </form>
+      {railMessage ? <p className="notice" role="status">{railMessage}</p> : null}
+    </aside>
+    {current ? (
+      <ClubEditor
+        key={`${current.circleId}:${current.storedDailyTarget ?? current.dailyTarget}:${current.dynamicRequirement}:${current.rankGrade || ''}:${current.cardColor || ''}:${current.cardColor2 || ''}:${current.leaderboardChannelId || ''}:${current.leaderboardFormat || ''}:${current.reportChannelId || ''}:${current.showTotal}${current.showAvg}${current.showToday}`}
+        club={current}
+        premium={premium}
+        channels={channels}
+        channelsLoaded={channelsLoaded}
+        channelError={channelError}
+        message={editorMessage?.circleId === current.circleId ? editorMessage : null}
+        onMessage={(next) => setEditorMessage(next ? { circleId: current.circleId, ...next } : null)}
+        reload={reload}
+      />
+    ) : (
+      <div className="club-editor empty"><p className="muted">No clubs yet. Add one with its uma.moe circle ID.</p></div>
+    )}
+  </section>
+}
+
+function ClubEditor({
+  club,
+  premium,
+  channels,
+  channelsLoaded,
+  channelError,
+  message,
+  onMessage,
+  reload,
+}: {
+  club: Club
+  premium: boolean
+  channels: DiscordChannel[]
+  channelsLoaded: boolean
+  channelError: string
+  message: { text: string; error?: boolean } | null
+  onMessage: (message: { text: string; error?: boolean } | null) => void
+  reload: () => Promise<void>
+}) {
+  const savedFormat: LeaderboardFormat = premium && club.leaderboardFormat !== 'embed' ? 'image' : 'embed'
+  const savedReport = club.reportChannelId || ''
+  const savedBoard = club.leaderboardChannelId || ''
+  const [dynamic, setDynamic] = useState(club.dynamicRequirement === true)
+  const [colors, setColors] = useState<{ a: string; b: string } | null>(
+    club.cardColor ? { a: club.cardColor, b: club.cardColor2 || club.cardColor } : null,
+  )
+  const [format, setFormat] = useState<LeaderboardFormat>(savedFormat)
+  const [columns, setColumns] = useState({
+    showTotal: club.showTotal !== false,
+    showAvg: club.showAvg !== false,
+    showToday: club.showToday !== false,
+  })
+  const [boardChannel, setBoardChannel] = useState(savedBoard)
+  const [reportChannel, setReportChannel] = useState(savedReport)
+  const [busy, setBusy] = useState(false)
+  const setMessage = onMessage
+
+  const boardMoves = Boolean(boardChannel) && boardChannel !== savedBoard
+  const noChannels = channelsLoaded && !channels.length
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const name = String(form.get('name') || '').trim()
+    if (boardMoves && savedBoard && !confirm(
+      `Post ${name}'s leaderboard in ${channelLabel(channels, boardChannel)}? The one in ${channelLabel(channels, savedBoard)} will be deleted.`,
+    )) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      await api.staffUpdateClub(club.circleId, {
+        name,
+        dailyTarget: Number(form.get('dailyTarget')),
+        severeRatio: Number(form.get('severeRatio')),
+        inactiveDays: Number(form.get('inactiveDays')),
+        promotionEnabled: form.get('promotionEnabled') === 'on',
+        dynamicRequirement: dynamic,
+        rankGrade: String(form.get('rankGrade') || '') || null,
+        cardColor: colors?.a || null,
+        cardColor2: colors?.b || null,
+      })
+      const patch: ClubPostingPatch = {}
+      if (premium && format !== savedFormat) patch.leaderboardFormat = format
+      if (columns.showTotal !== (club.showTotal !== false)) patch.showTotal = columns.showTotal
+      if (columns.showAvg !== (club.showAvg !== false)) patch.showAvg = columns.showAvg
+      if (columns.showToday !== (club.showToday !== false)) patch.showToday = columns.showToday
+      if (reportChannel !== savedReport) patch.reportChannelId = reportChannel || null
+      if (boardMoves) patch.leaderboardChannelId = boardChannel
+      if (Object.keys(patch).length) await api.staffSaveLeaderboard(club.circleId, patch)
+      setMessage({
+        text: boardMoves
+          ? `Saved ${name}. The leaderboard is now posted in ${channelLabel(channels, boardChannel)}.`
+          : `Saved ${name}.`,
+      })
+      await reload()
+    } catch (reason) {
+      setMessage({ text: (reason as Error).message, error: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const reportTarget = reportChannel === 'off'
+    ? 'No report is posted.'
+    : reportChannel
+      ? `Posted in ${channelLabel(channels, reportChannel)}.`
+      : boardChannel
+        ? `Posted in ${channelLabel(channels, boardChannel)}, with the leaderboard.`
+        : 'Not posted until the club has a leaderboard channel, or you pick a channel here.'
+
+  return <form className="club-editor" onSubmit={submit}>
+    <header className="club-editor-head">
+      <div>
+        <p className="eyebrow">Editing</p>
+        <h2>{club.name}</h2>
+        <small className="id">Circle {club.circleId}</small>
+      </div>
+      <a className="club-editor-link" href={`https://uma.moe/circles/${club.circleId}`} target="_blank" rel="noreferrer">uma.moe ↗</a>
+    </header>
+
+    <SettingsGroup title="Profile" hint="How the club looks on the public overview and Apply pages.">
+      <div className="settings-grid">
+        <label>Display name<input name="name" required defaultValue={club.name} /></label>
+        <label>Club rank
+          <select name="rankGrade" defaultValue={club.rankGrade || ''}>
+            <option value="">No rank badge</option>
+            {rankGradeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="color-field">
+        <span
+          className="color-preview"
+          style={{ background: colors ? `linear-gradient(160deg, ${colors.b}, ${colors.a})` : 'linear-gradient(160deg, var(--club-card-2), var(--club-card))' }}
+          aria-hidden="true"
+        >{club.name}</span>
+        {colors ? (
+          <>
+            <label>Card color<input type="color" value={colors.a} onChange={(event) => setColors({ ...colors, a: event.target.value })} /></label>
+            <label>Gradient<input type="color" value={colors.b} onChange={(event) => setColors({ ...colors, b: event.target.value })} /></label>
+            <button type="button" className="link-button" onClick={() => setColors(null)}>Use site theme</button>
+          </>
+        ) : (
+          <>
+            <span className="muted">Card uses the site theme colors.</span>
+            <button type="button" onClick={() => setColors({ a: '#3a2a32', b: '#4a3540' })}>Pick colors</button>
+          </>
+        )}
+      </div>
+    </SettingsGroup>
+
+    <SettingsGroup title="Requirements" hint="Used by the overview bands, the planner and promotion candidates.">
+      <label className="switch-row">
+        <input type="checkbox" checked={dynamic} onChange={(event) => setDynamic(event.target.checked)} />
+        <span>
+          <strong>Follow the uma.moe rank threshold</strong>
+          <small>Uses the club rank above and uma.moe's live fans-per-day threshold, split across 30 members.{dynamic && club.dynamicRequirement ? ` Live value: ${number.format(club.dailyTarget)} / member / day.` : ''}</small>
+        </span>
+      </label>
+      <div className="settings-grid three">
+        <label>{dynamic ? 'Fallback daily requirement' : 'Daily requirement'}
+          <input name="dailyTarget" type="number" min="0" required defaultValue={club.storedDailyTarget ?? club.dailyTarget} />
+          <small>Fans per member per day</small>
+        </label>
+        <label>Severe below
+          <input name="severeRatio" type="number" min="0" max="1" step=".05" defaultValue={club.severeRatio || .5} />
+          <small>Share of the requirement, 0 to 1</small>
+        </label>
+        <label>Inactive after
+          <input name="inactiveDays" type="number" min="1" defaultValue={club.inactiveDays || 3} />
+          <small>Days with no fans gained</small>
+        </label>
+      </div>
+      <label className="switch-row">
+        <input name="promotionEnabled" type="checkbox" defaultChecked={club.promotionEnabled ?? true} />
+        <span>
+          <strong>Flag promotion candidates</strong>
+          <small>Members on pace for the next rank's requirement are flagged. Turn off for your top club.</small>
+        </span>
+      </label>
+    </SettingsGroup>
+
+    <SettingsGroup
+      title="Discord posts"
+      hint="The auto-updating leaderboard and the end-of-month report."
+      aside={!premium ? <span className="premium-pill" title="Run /premium in Discord to upgrade">Premium perks locked</span> : null}
+    >
+      {channelError ? <p className="notice error">{channelError} You can still post the leaderboard with <code>/club setleaderboardchannel</code>.</p> : null}
+      <div className="settings-grid">
+        <label>Leaderboard channel
+          <ChannelSelect
+            name="leaderboardChannel"
+            channels={channels}
+            value={boardChannel}
+            onChange={setBoardChannel}
+            disabled={!channelsLoaded || noChannels}
+            fixed={savedBoard ? [] : [{ value: '', label: channelsLoaded ? 'Not posted yet, pick a channel' : 'Loading channels…' }]}
+          />
+          <small>{boardMoves
+            ? `Saving posts the leaderboard in ${channelLabel(channels, boardChannel)}${savedBoard ? ` and deletes the one in ${channelLabel(channels, savedBoard)}` : ''}.`
+            : savedBoard ? 'Updates on its own. Pick another channel to move it.' : 'Pick a channel and save to post it.'}</small>
+        </label>
+        <label>Monthly report
+          <ChannelSelect
+            name="reportChannel"
+            channels={channels}
+            value={reportChannel}
+            onChange={setReportChannel}
+            disabled={!channelsLoaded}
+            fixed={[{ value: '', label: 'Same channel as the leaderboard' }, { value: 'off', label: "Don't post a report" }]}
+          />
+          <small>{reportTarget} Sent on the 1st, after the monthly tally.{premium ? '' : ' Free servers get a one-line summary.'}</small>
+        </label>
+      </div>
+      <fieldset className="format-choice">
+        <legend>Leaderboard style</legend>
+        <label className={`format-option ${format === 'image' ? 'active' : ''} ${premium ? '' : 'locked'}`}>
+          <input type="radio" name="leaderboardFormat" value="image" checked={format === 'image'} disabled={!premium} onChange={() => setFormat('image')} />
+          <span>
+            <strong>Image {premium ? null : <em className="premium-pill">Premium</em>}</strong>
+            <small>A picture board with rank movement and a pace column for every trainer.</small>
+          </span>
+        </label>
+        <label className={`format-option ${format === 'embed' ? 'active' : ''}`}>
+          <input type="radio" name="leaderboardFormat" value="embed" checked={format === 'embed'} onChange={() => setFormat('embed')} />
+          <span>
+            <strong>Text embed</strong>
+            <small>A plain Discord embed. You choose the columns.</small>
+          </span>
+        </label>
+      </fieldset>
+      {format === 'embed' ? (
+        <div className="column-checks" role="group" aria-label="Embed columns">
+          <span>Columns</span>
+          <label className="check"><input type="checkbox" checked={columns.showTotal} onChange={(event) => setColumns({ ...columns, showTotal: event.target.checked })} /> Total</label>
+          <label className="check"><input type="checkbox" checked={columns.showAvg} onChange={(event) => setColumns({ ...columns, showAvg: event.target.checked })} /> Daily average</label>
+          <label className="check"><input type="checkbox" checked={columns.showToday} onChange={(event) => setColumns({ ...columns, showToday: event.target.checked })} /> Today</label>
+        </div>
+      ) : null}
+    </SettingsGroup>
+
+    <footer className="club-editor-save">
+      {message ? <p className={`notice ${message.error ? 'error' : ''}`} role="status">{message.text}</p> : <span />}
+      <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+    </footer>
+  </form>
+}
+
+function SiteSettings({
+  theme,
+  applyWebhookUrl,
+  site,
+  canRenameSite,
+  reload,
+}: {
+  theme: string
+  applyWebhookUrl: string
+  site: { guildId: string; slug: string | null } | null
+  canRenameSite: boolean
+  reload: () => Promise<void>
+}) {
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const run = async (work: () => Promise<string | void>) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      const text = await work()
+      if (text) setMessage({ text })
+    } catch (reason) {
+      setMessage({ text: (reason as Error).message, error: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveTheme = (next: string) => run(async () => {
+    const saved = await api.staffSaveTheme(next)
+    applySiteTheme(saved.theme)
+    await reload()
+    return `Theme set to ${THEMES.find((item) => item.id === saved.theme)?.label || saved.theme}.`
+  })
+
+  const saveSlug = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const slug = String(new FormData(event.currentTarget).get('slug') || '').trim()
+    if (slug && !confirm(`Change this site's address to /g/${slug.toLowerCase()}? The old link will stop working.`)) return
+    setBusy(true)
+    try {
+      const saved = await api.staffSaveSlug(slug)
+      // The address this page is on just changed, so move to the same page at the new one.
+      window.location.assign(`${saved.path}${restPath(window.location.pathname)}${window.location.search}`)
+    } catch (reason) {
+      setMessage({ text: (reason as Error).message, error: true })
+      setBusy(false)
+    }
+  }
+
+  const saveWebhook = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const url = String(new FormData(event.currentTarget).get('applyWebhookUrl') || '').trim()
+    void run(async () => {
+      await api.staffSaveWebhook(url)
+      await reload()
+      return url ? 'New applications will be posted to that Discord channel.' : 'Application webhook cleared.'
+    })
+  }
+
+  return <section className="panel settings-card">
+    <SettingsGroup title="Color theme" hint="Used on the public site and these staff pages, for everyone.">
+      <div className="theme-grid">
+        {THEMES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`theme-swatch ${theme === item.id ? 'active' : ''}`}
+            aria-pressed={theme === item.id}
+            disabled={busy}
+            onClick={() => void saveTheme(item.id)}
+          >
+            <span className="theme-swatch-chip" style={{ background: item.swatch }} />
+            <strong>{item.label}</strong>
+            <small>{item.hint}</small>
+          </button>
+        ))}
+      </div>
+    </SettingsGroup>
+    {canRenameSite && site ? (
+      <SettingsGroup title="Site address" hint="Use 3 to 32 letters, numbers or dashes. Leave it empty to go back to the server number.">
+        <form className="inline-form" key={site.slug || ''} onSubmit={saveSlug}>
+          <label className="prefixed-input">
+            <span>/g/</span>
+            <input name="slug" aria-label="URL name" defaultValue={site.slug || ''} placeholder={site.guildId} maxLength={40} autoComplete="off" spellCheck={false} />
+          </label>
+          <button className="primary" disabled={busy}>Save address</button>
+        </form>
+        <p className="muted small">Renaming breaks old links, so update any you've shared.</p>
+      </SettingsGroup>
+    ) : null}
+    <SettingsGroup title="Applications channel" hint="In the Discord channel for applications, create a webhook and paste its URL. Each new application is posted there.">
+      <form className="inline-form" key={applyWebhookUrl} onSubmit={saveWebhook}>
+        <input name="applyWebhookUrl" aria-label="Webhook URL" type="url" defaultValue={applyWebhookUrl} placeholder="https://discord.com/api/webhooks/…" autoComplete="off" spellCheck={false} />
+        <button className="primary" disabled={busy}>Save webhook</button>
+      </form>
+    </SettingsGroup>
+    {message ? <p className={`notice ${message.error ? 'error' : ''}`} role="status">{message.text}</p> : null}
+  </section>
+}
+
+function StaffAccessSettings({
+  members,
+  directory,
+  staff,
+  reload,
+}: {
+  members: Member[]
+  directory: MemberDirectoryRow[]
+  staff: StaffPerson[]
+  reload: () => Promise<void>
+}) {
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const staffIds = new Set(staff.map((row) => row.discordId))
   const byUma = new Map<string, { ign: string; discordId: string }>()
@@ -994,411 +1555,71 @@ function StaffNetworkSettings({
   const candidates = [...byUma.entries()].map(([umaId, value]) => ({ umaId, ...value }))
     .sort((a, b) => a.ign.localeCompare(b.ign))
 
-  const saveTheme = async (next: string) => {
-    setBusy(true)
-    try {
-      const saved = await api.staffSaveTheme(next)
-      applySiteTheme(saved.theme)
-      setMessage(`Theme set to ${THEMES.find((item) => item.id === saved.theme)?.label || saved.theme}.`)
-      await reload()
-    } catch (reason) {
-      setMessage((reason as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const promote = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const discordId = String(form.get('discordId') || '')
+    const formEl = event.currentTarget
+    const discordId = String(new FormData(formEl).get('discordId') || '')
     const selected = candidates.find((item) => item.discordId === discordId)
     if (!discordId) return
     setBusy(true)
     try {
       await api.staffAddStaff({ discordId, label: selected?.ign || 'Staff' })
-      setMessage(`Promoted ${selected?.ign || discordId} to staff.`)
-      event.currentTarget.reset()
+      setMessage({ text: `Promoted ${selected?.ign || discordId} to staff.` })
+      formEl.reset()
       await reload()
     } catch (reason) {
-      setMessage((reason as Error).message)
+      setMessage({ text: (reason as Error).message, error: true })
     } finally {
       setBusy(false)
     }
   }
 
-  const demote = async (row: { discordId: string; label: string }) => {
+  const demote = async (row: StaffPerson) => {
     if (!confirm(`Demote ${row.label || row.discordId} from staff?`)) return
     setBusy(true)
     try {
       await api.staffRemoveStaff(row.discordId)
-      setMessage(`Removed ${row.label || row.discordId} from staff.`)
+      setMessage({ text: `Removed ${row.label || row.discordId} from staff.` })
       await reload()
     } catch (reason) {
-      setMessage((reason as Error).message)
+      setMessage({ text: (reason as Error).message, error: true })
     } finally {
       setBusy(false)
     }
   }
 
-  const saveSlug = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const slug = String(new FormData(event.currentTarget).get('slug') || '').trim()
-    if (slug && !confirm(`Change this site's address to /g/${slug.toLowerCase()}? The old link will stop working.`)) return
-    setBusy(true)
-    try {
-      const saved = await api.staffSaveSlug(slug)
-      // The address this page is on just changed, so move to the same page at the new one.
-      window.location.assign(`${saved.path}${restPath(window.location.pathname)}${window.location.search}`)
-    } catch (reason) {
-      setMessage((reason as Error).message)
-      setBusy(false)
-    }
-  }
-
-  const saveWebhook = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const url = String(new FormData(event.currentTarget).get('applyWebhookUrl') || '').trim()
-    setBusy(true)
-    try {
-      await api.staffSaveWebhook(url)
-      setMessage(url ? 'Applications will be posted to that Discord channel.' : 'Application webhook cleared.')
-      await reload()
-    } catch (reason) {
-      setMessage((reason as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const saveLeaderboard = async (club: Club, form: HTMLFormElement) => {
-    const data = new FormData(form)
-    setBusy(true)
-    try {
-      await api.staffSaveLeaderboard(club.circleId, {
-        showTotal: data.get('showTotal') === 'on',
-        showAvg: data.get('showAvg') === 'on',
-        showToday: data.get('showToday') === 'on',
-      })
-      setMessage(`Leaderboard columns saved for ${club.name}.`)
-      await reload()
-    } catch (reason) {
-      setMessage((reason as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return <>
-    <section className="panel">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Appearance</p>
-          <h2>Color theme</h2>
-          <p>This theme is used on the public site and staff pages for everyone.</p>
-        </div>
-      </div>
-      <div className="theme-grid">
-        {THEMES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`theme-swatch ${theme === item.id ? 'active' : ''}`}
-            disabled={busy}
-            onClick={() => saveTheme(item.id)}
-          >
-            <span className="theme-swatch-chip" style={{ background: item.swatch }} />
-            <strong>{item.label}</strong>
-            <small>{item.hint}</small>
-          </button>
+  return <section className="panel settings-card">
+    <SettingsGroup
+      title={`Staff · ${staff.length}`}
+      hint="Staff sign in at /staff with Discord. Server admins with the tazuna-admin-role can always sign in."
+    >
+      <ul className="staff-list">
+        {staff.map((row) => (
+          <li key={row.discordId}>
+            <span className="staff-avatar" aria-hidden="true">{(row.label || '?').slice(0, 1).toUpperCase()}</span>
+            <span className="staff-who">
+              <strong>{row.label}</strong>
+              <small className="id">{row.discordId}</small>
+            </span>
+            <span className={`staff-role ${row.source}`}>{row.source === 'owner' ? 'Owner' : 'Staff'}</span>
+            {row.source === 'staff'
+              ? <button type="button" className="danger-link" disabled={busy} onClick={() => void demote(row)}>Remove</button>
+              : <span className="muted small">Set by the bot owner</span>}
+          </li>
         ))}
-      </div>
-    </section>
-    {canRenameSite && site && <section className="panel">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Address</p>
-          <h2>Site URL</h2>
-          <p>Give the site a name instead of the server number, for example <code>/g/dust-bunny</code>. Use 3 to 32 letters, numbers or dashes. Leave it empty to go back to the server number.</p>
-        </div>
-      </div>
-      <form className="form-stack" key={site.slug || ''} onSubmit={saveSlug}>
-        <label>URL name
-          <input name="slug" defaultValue={site.slug || ''} placeholder={site.guildId} maxLength={40} autoComplete="off" spellCheck={false} />
-        </label>
-        <p className="muted">Current address: <code>/g/{site.slug || site.guildId}</code>. Renaming breaks old links, so update any you've shared.</p>
-        <div className="button-row"><button className="primary" disabled={busy}>Save URL</button></div>
+      </ul>
+    </SettingsGroup>
+    <SettingsGroup title="Add staff" hint="Pick a member whose Discord ID is saved on Overview.">
+      <form className="inline-form" onSubmit={promote}>
+        <select name="discordId" aria-label="Member" required defaultValue="" disabled={!candidates.length}>
+          <option value="">{candidates.length ? 'Choose a member' : 'No linked members left to add'}</option>
+          {candidates.map((item) => <option key={item.umaId} value={item.discordId}>{item.ign} · {item.discordId}</option>)}
+        </select>
+        <button className="primary" disabled={busy || !candidates.length}>Add to staff</button>
       </form>
-    </section>}
-    <section className="panel">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Discord</p>
-          <h2>Applications channel</h2>
-          <p>In the applications channel, create a webhook and paste it here. Each new application is posted there.</p>
-        </div>
-      </div>
-      <form className="form-stack" key={applyWebhookUrl} onSubmit={saveWebhook}>
-        <label>Webhook URL
-          <input name="applyWebhookUrl" type="url" defaultValue={applyWebhookUrl} placeholder="https://discord.com/api/webhooks/…" autoComplete="off" spellCheck={false} />
-        </label>
-        <div className="button-row"><button className="primary" disabled={busy}>Save webhook</button></div>
-      </form>
-    </section>
-    <section className="panel">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Discord</p>
-          <h2>Leaderboards</h2>
-          <p>These columns are the ones on the auto-updating club leaderboard. Post that message with <span className="id">/club setleaderboardchannel</span> in the channel you want.</p>
-        </div>
-      </div>
-      <div className="leaderboard-settings">
-        {clubs.map((club) => (
-          <form
-            key={`${club.circleId}-${club.showTotal}-${club.showAvg}-${club.showToday}`}
-            className="leaderboard-row"
-            onChange={(event) => { void saveLeaderboard(club, event.currentTarget) }}
-          >
-            <div>
-              <strong>{club.name}</strong>
-              <small className="id">{club.leaderboardChannelId ? `Channel ${club.leaderboardChannelId}` : 'No leaderboard channel yet'}</small>
-            </div>
-            <div className="checks">
-              <label className="check"><input type="checkbox" name="showTotal" defaultChecked={club.showTotal !== false} disabled={busy} /> Total</label>
-              <label className="check"><input type="checkbox" name="showAvg" defaultChecked={club.showAvg !== false} disabled={busy} /> Average</label>
-              <label className="check"><input type="checkbox" name="showToday" defaultChecked={club.showToday !== false} disabled={busy} /> Today</label>
-            </div>
-          </form>
-        ))}
-      </div>
-    </section>
-    <section className="split-layout">
-      <form className="panel form-stack" onSubmit={promote}>
-        <div><p className="eyebrow">Access</p><h2>Add staff</h2></div>
-        <p className="muted">Promote a member who already has a Discord ID saved on Overview. They can sign in at /staff after Discord login.</p>
-        <label>Member
-          <select name="discordId" required defaultValue="">
-            <option value="">Select a linked member</option>
-            {candidates.map((item) => (
-              <option key={item.umaId} value={item.discordId}>{item.ign} · {item.discordId}</option>
-            ))}
-          </select>
-        </label>
-        {!candidates.length && <p className="muted">No members with a Discord ID are left to promote. Save Discord IDs on Overview first.</p>}
-        <div className="button-row"><button className="primary" disabled={busy || !candidates.length}>Promote to staff</button></div>
-      </form>
-      <section className="panel">
-        <div className="section-heading"><div><p className="eyebrow">Staff</p><h2>{staff.length} accounts</h2></div></div>
-        <div className="stack-list">
-          {staff.map((row) => (
-            <article key={row.discordId}>
-              <div>
-                <strong>{row.label}</strong>
-                <small className="id">{row.discordId}</small>
-                <small className="id">{row.source === 'owner' ? 'Owner' : 'Staff'}</small>
-              </div>
-              {row.source === 'staff' ? (
-                <button type="button" className="danger-link" disabled={busy} onClick={() => demote(row)}>Demote</button>
-              ) : (
-                <span className="muted">Pinned in access.json</span>
-              )}
-            </article>
-          ))}
-        </div>
-      </section>
-    </section>
-    {message && <p className="notice">{message}</p>}
-  </>
-}
-
-function StaffClubSettings({
-  clubs,
-  reload,
-}: {
-  clubs: Club[]
-  reload: () => Promise<void>
-}) {
-  const ordered = useMemo(() => byClubOrder(clubs), [clubs])
-  const [editing, setEditing] = useState<Club | null>(ordered[0] || null)
-  const [message, setMessage] = useState('')
-  const [busyOrder, setBusyOrder] = useState(false)
-  const current = editing && ordered.find((club) => club.circleId === editing.circleId) || ordered[0] || null
-
-  const moveClub = async (circleId: string, direction: -1 | 1) => {
-    const ids = ordered.map((club) => club.circleId)
-    const index = ids.indexOf(circleId)
-    const nextIndex = index + direction
-    if (index < 0 || nextIndex < 0 || nextIndex >= ids.length) return
-    const next = [...ids]
-    const swap = next[index]
-    next[index] = next[nextIndex]
-    next[nextIndex] = swap
-    setBusyOrder(true)
-    try {
-      await api.staffReorderClubs(next)
-      setMessage('Club order saved. Home, Apply, and the planner use this order.')
-      await reload()
-    } catch (reason) {
-      setMessage((reason as Error).message)
-    } finally {
-      setBusyOrder(false)
-    }
-  }
-
-  const addClub = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const formEl = event.currentTarget
-    const circleId = String(new FormData(formEl).get('circleId') || '').trim()
-    try {
-      const club = await api.staffAddClub(circleId)
-      setMessage(`Added ${club.name}.`)
-      setEditing(club)
-      formEl.reset()
-      await reload()
-    } catch (reason) {
-      setMessage((reason as Error).message)
-    }
-  }
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!current) return
-    const form = new FormData(event.currentTarget)
-    try {
-      await api.staffUpdateClub(current.circleId, {
-        name: String(form.get('name')),
-        dailyTarget: Number(form.get('dailyTarget')),
-        severeRatio: Number(form.get('severeRatio')),
-        inactiveDays: Number(form.get('inactiveDays')),
-        promotionEnabled: form.get('promotionEnabled') === 'on',
-        dynamicRequirement: form.get('dynamicRequirement') === 'on',
-        rankGrade: String(form.get('rankGrade') || '') || null,
-        cardColor: String(form.get('cardColor') || '') || null,
-        cardColor2: String(form.get('cardColor2') || '') || null,
-      })
-      setMessage(`Saved ${String(form.get('name'))}.`)
-      await reload()
-    } catch (reason) {
-      setMessage((reason as Error).message)
-    }
-  }
-
-  const clearColors = async () => {
-    if (!current) return
-    try {
-      await api.staffUpdateClub(current.circleId, {
-        name: current.name,
-        dailyTarget: current.storedDailyTarget ?? current.dailyTarget,
-        promotionRatio: current.promotionRatio,
-        severeRatio: current.severeRatio,
-        inactiveDays: current.inactiveDays,
-        promotionEnabled: current.promotionEnabled !== false,
-        dynamicRequirement: current.dynamicRequirement === true,
-        rankGrade: current.rankGrade || null,
-        cardColor: null,
-        cardColor2: null,
-      })
-      setMessage(`Reset ${current.name} card colors to the site theme.`)
-      await reload()
-    } catch (reason) {
-      setMessage((reason as Error).message)
-    }
-  }
-
-  return <div className="settings-stack">
-    <form className="panel form-stack" onSubmit={addClub}>
-      <div><p className="eyebrow">Clubs</p><h2>Add club</h2></div>
-      <p className="muted">Paste the uma.moe circle ID. The club name is loaded from uma.moe.</p>
-      <label>Circle ID<input name="circleId" inputMode="numeric" pattern="\d+" required placeholder="883948934" /></label>
-      <div className="button-row"><button className="primary">Add club</button></div>
-    </form>
-    {!current ? (
-      <section className="panel"><p className="muted">No clubs yet. Add one with a circle ID.</p></section>
-    ) : (
-      <section className="split-layout">
-        <form className="panel form-stack" onSubmit={submit} key={`${current.circleId}:${current.dynamicRequirement}:${current.rankGrade || ''}:${current.storedDailyTarget ?? current.dailyTarget}`}>
-          <div><p className="eyebrow">Configuration</p><h2>Edit club settings</h2></div>
-          <label>Club
-            <select
-              value={current.circleId}
-              onChange={(event) => setEditing(ordered.find((club) => club.circleId === event.target.value) || null)}
-            >
-              {ordered.map((club) => <option key={club.circleId} value={club.circleId}>{club.name}</option>)}
-            </select>
-          </label>
-          <label>Display name<input name="name" required defaultValue={current.name} /></label>
-          <div className="field-row">
-            <label>Card color<input name="cardColor" type="color" defaultValue={current.cardColor || '#3a2a32'} /></label>
-            <label>Card color 2<input name="cardColor2" type="color" defaultValue={current.cardColor2 || current.cardColor || '#4a3540'} /></label>
-          </div>
-          <p className="muted">These colors are used on the public overview and apply cards for this club.</p>
-          <div className="button-row">
-            <button type="button" onClick={() => void clearColors()}>Use site theme</button>
-          </div>
-          <label>Club rank badge
-            <select name="rankGrade" defaultValue={current.rankGrade || ''}>
-              <option value="">No badge</option>
-              {rankGradeOptions.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-          </label>
-          <p className="muted">Shown on the public overview card. Uses images from /club-ranks.</p>
-          <label className="check">
-            <input name="dynamicRequirement" type="checkbox" defaultChecked={current.dynamicRequirement === true} />
-            Set daily requirement from the uma.moe rank threshold
-          </label>
-          <p className="muted">
-            Uses this club rank badge and uma.moe live fans-per-day threshold, split across 30 members.
-            {current.dynamicRequirement ? ` Live value: ${number.format(current.dailyTarget)} / member / day.` : ''}
-          </p>
-          <label>{current.dynamicRequirement ? 'Fallback daily requirement' : 'Daily requirement'}<input name="dailyTarget" type="number" min="0" required defaultValue={current.storedDailyTarget ?? current.dailyTarget} /></label>
-          <label>Severe ratio<input name="severeRatio" type="number" min="0" max="1" step=".05" defaultValue={current.severeRatio || .5} /></label>
-          <p className="muted">Promotion uses the next rank’s daily requirement. An A+ member is a promotion candidate once they reach the S clubs’ requirement.</p>
-          <label>Inactive after days with no fans gained<input name="inactiveDays" type="number" min="1" defaultValue={current.inactiveDays || 3} /></label>
-          <label className="check"><input name="promotionEnabled" type="checkbox" defaultChecked={current.promotionEnabled ?? true} /> Enable promotion-candidate assessments for this club</label>
-          <p className="muted">Turn this off for your main club where members cannot be promoted further.</p>
-          <div className="button-row"><button className="primary">Save club</button></div>
-          {message && <p className="notice">{message}</p>}
-        </form>
-        <section className="panel">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">Requirements</p>
-              <h2>Managed clubs</h2>
-              <p>Use the arrows to set display order. This is the order used on Home, Apply, and the planner.</p>
-            </div>
-          </div>
-          <div className="stack-list club-order-list">{ordered.map((club, index) => <article key={club.circleId}>
-            <div className="order-buttons">
-              <button type="button" disabled={busyOrder || index === 0} aria-label={`Move ${club.name} up`} onClick={() => void moveClub(club.circleId, -1)}>▲</button>
-              <button type="button" disabled={busyOrder || index === ordered.length - 1} aria-label={`Move ${club.name} down`} onClick={() => void moveClub(club.circleId, 1)}>▼</button>
-            </div>
-            <div>
-              <strong>{club.name}</strong>
-              <small className="id">{club.circleId}</small>
-              <small className="id">Rank {rankGradeLabel(club.rankGrade)}</small>
-              <small className="id">{club.promotionEnabled === false ? 'Promotion disabled' : 'Promotion enabled'}</small>
-            </div>
-            <span
-              className="theme-swatch-chip"
-              style={{
-                width: 36,
-                height: 18,
-                background: club.cardColor
-                  ? `linear-gradient(160deg, ${club.cardColor2 || club.cardColor}, ${club.cardColor})`
-                  : 'var(--club-card)',
-              }}
-            />
-            <span>{number.format(club.dailyTarget)} / day</span>
-            <button type="button" onClick={() => setEditing(club)}>Edit</button>
-          </article>)}</div>
-        </section>
-      </section>
-    )}
-    {message && !current ? <p className="notice">{message}</p> : null}
-  </div>
+    </SettingsGroup>
+    {message ? <p className={`notice ${message.error ? 'error' : ''}`} role="status">{message.text}</p> : null}
+  </section>
 }
 
 type PlannerEntity = {
@@ -2224,6 +2445,7 @@ function StaffPage() {
   const [applyWebhookUrl, setApplyWebhookUrl] = useState('')
   const [siteInfo, setSiteInfo] = useState<{ guildId: string; slug: string | null } | null>(null)
   const [canRenameSite, setCanRenameSite] = useState(false)
+  const [premium, setPremium] = useState(false)
   const [profileUmaId, setProfileUmaId] = useState<string | null>(null)
   const [boardStatus, setBoardStatus] = useState('draft')
   const [error, setError] = useState('')
@@ -2264,6 +2486,7 @@ function StaffPage() {
     setApplyWebhookUrl(clubPayload.applyWebhookUrl || '')
     setSiteInfo(clubPayload.site ? { guildId: clubPayload.site.guildId, slug: clubPayload.site.slug || null } : null)
     setCanRenameSite(clubPayload.canRenameSite === true)
+    setPremium(clubPayload.premium === true)
     setAssignments(plan.assignments)
     setBoardStatus(plan.board.status || 'draft')
     setBlacklist(blocked.entries)
@@ -2394,20 +2617,18 @@ function StaffPage() {
       <StaffBlacklist entries={blacklist} reload={safeReload} />
     )}
     {dataLoaded && tab === 'settings' && (
-      <div className="settings-stack">
-        <StaffNetworkSettings
-          members={members}
-          directory={directory}
-          staff={staffPeople}
-          theme={theme}
-          clubs={clubs}
-          applyWebhookUrl={applyWebhookUrl}
-          site={siteInfo}
-          canRenameSite={canRenameSite}
-          reload={safeReload}
-        />
-        <StaffClubSettings clubs={clubs} reload={safeReload} />
-      </div>
+      <StaffSettings
+        members={members}
+        directory={directory}
+        staff={staffPeople}
+        theme={theme}
+        clubs={clubs}
+        applyWebhookUrl={applyWebhookUrl}
+        site={siteInfo}
+        canRenameSite={canRenameSite}
+        premium={premium}
+        reload={safeReload}
+      />
     )}
     {profileUmaId ? <MemberProfileModal umaId={profileUmaId} onClose={() => setProfileUmaId(null)} /> : null}
   </main>

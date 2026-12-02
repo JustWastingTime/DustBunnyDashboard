@@ -34,9 +34,27 @@ export type Club = {
   showAvg?: boolean
   showToday?: boolean
   leaderboardChannelId?: string | null
+  /** `image` (premium picture board, the default) or `embed` (text). */
+  leaderboardFormat?: LeaderboardFormat
+  /** Monthly report channel; `off` turns it off, null posts in the leaderboard channel. */
+  reportChannelId?: string | null
   sourceUpdatedAt?: string | null
   syncedAt?: string | null
   members?: Member[]
+}
+
+export type LeaderboardFormat = 'image' | 'embed'
+
+export type DiscordChannel = { id: string; name: string; category: string | null }
+
+export type ClubPostingPatch = {
+  showTotal?: boolean
+  showAvg?: boolean
+  showToday?: boolean
+  leaderboardFormat?: LeaderboardFormat
+  reportChannelId?: string | null
+  /** Post (or move) the auto-updating leaderboard to this channel. */
+  leaderboardChannelId?: string
 }
 
 export type Member = {
