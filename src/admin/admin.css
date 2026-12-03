@@ -345,7 +345,7 @@ details.collapsible { display: block; }
 .skill-tip-rarity { margin-left: auto; padding: .05rem .45rem; border-radius: 999px; font-size: .7rem; font-weight: 600; letter-spacing: .02em; background: #1f2b3d; color: #b9c6d6; white-space: nowrap; }
 .skill-tip-rarity.r-rare { background: #3a2f10; color: #f3cf62; }
 .skill-tip-rarity.r-unique { background: linear-gradient(90deg, #3b2350, #1d3a4d); color: #f0d8ff; }
-.skill-tip-rarity.r-evo { background: #2a2350; color: #c8b8ff; }
+.skill-tip-rarity.r-evo { background: #4a1d3c; color: #ff9fd8; }
 .skill-tip-desc { color: #d5deea; }
 .skill-tip-effect { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid #263449; display: grid; gap: .15rem; }
 .skill-tip-muted { color: #8ea0b5; font-size: .78rem; }

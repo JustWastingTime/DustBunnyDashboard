@@ -984,7 +984,7 @@ type StaffPerson = { discordId: string; label: string; source: 'owner' | 'staff'
 type SettingsSection = 'clubs' | 'site' | 'staff'
 
 /** The staff page's view of the site: its address and the name shown as the public page title. */
-type SiteInfo = { guildId: string; slug: string | null; siteName: string; serverName: string | null }
+type SiteInfo = { guildId: string; slug: string | null; siteName: string; serverName: string | null; nameTag?: string }
 
 const SETTINGS_SECTIONS: Array<{ id: SettingsSection; label: string; hint: string }> = [
   { id: 'clubs', label: 'Clubs', hint: 'Requirements, looks and Discord posts' },
@@ -1048,7 +1048,7 @@ function StaffSettings({
     </nav>
     {section === 'clubs' && <ClubsSettings clubs={clubs} premium={premium} reload={reload} />}
     {section === 'site' && (
-      <SiteSettings theme={theme} applyWebhookUrl={applyWebhookUrl} site={site} canRenameSite={canRenameSite} reload={reload} />
+      <SiteSettings theme={theme} applyWebhookUrl={applyWebhookUrl} site={site} canRenameSite={canRenameSite} premium={premium} reload={reload} />
     )}
     {section === 'staff' && <StaffAccessSettings members={members} directory={directory} staff={staff} reload={reload} />}
   </div>
@@ -1459,12 +1459,14 @@ function SiteSettings({
   applyWebhookUrl,
   site,
   canRenameSite,
+  premium,
   reload,
 }: {
   theme: string
   applyWebhookUrl: string
   site: SiteInfo | null
   canRenameSite: boolean
+  premium: boolean
   reload: () => Promise<void>
 }) {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
@@ -1527,6 +1529,18 @@ function SiteSettings({
     })
   }
 
+  const saveNameTag = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const tag = String(new FormData(event.currentTarget).get('nameTag') || '').trim()
+    void run(async () => {
+      const saved = await api.staffSaveNameTag(tag)
+      await reload()
+      return saved.nameTag
+        ? `Saved. ${saved.nameTag} is now drawn in each club's card color on the image leaderboards.`
+        : 'Club tag cleared.'
+    })
+  }
+
   return <section className="panel settings-card">
     {site ? (
       <SettingsGroup title="Site name" hint="The title at the top of the public page. Leave it empty to use the Discord server's name.">
@@ -1564,6 +1578,17 @@ function SiteSettings({
           <button className="primary" disabled={busy}>Save address</button>
         </form>
         <p className="muted small">Renaming breaks old links, so update any you've shared.</p>
+      </SettingsGroup>
+    ) : null}
+    {site ? (
+      <SettingsGroup
+        title="Club tag"
+        hint={`The tag members add to their in-game name, like @BUNS. On image leaderboards it is drawn in the club's card color, with a count of who wears it.${premium ? '' : ' Image leaderboards are a premium feature.'}`}
+      >
+        <form className="inline-form" key={site.nameTag || ''} onSubmit={saveNameTag}>
+          <input name="nameTag" aria-label="Club tag" defaultValue={site.nameTag || ''} placeholder="@BUNS" maxLength={16} autoComplete="off" spellCheck={false} />
+          <button className="primary" disabled={busy}>Save tag</button>
+        </form>
       </SettingsGroup>
     ) : null}
     <SettingsGroup title="Applications channel" hint="In the Discord channel for applications, create a webhook and paste its URL. Each new application is posted there.">
@@ -2538,6 +2563,7 @@ function StaffPage() {
       slug: clubPayload.site.slug || null,
       siteName: clubPayload.siteName || '',
       serverName: clubPayload.serverName || null,
+      nameTag: clubPayload.site.nameTag || '',
     } : null)
     setCanRenameSite(clubPayload.canRenameSite === true)
     setPremium(clubPayload.premium === true)
