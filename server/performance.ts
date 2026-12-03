@@ -20,6 +20,15 @@ export function getEffectiveJstPeriod(now = new Date()) {
   return { year, month }
 }
 
+// Days since the club month began (day 2, 00:00 JST), as a fraction: 1.5 = noon JST on the 3rd.
+export function getPeriodElapsedDays(at: Date | number = new Date()) {
+  const ms = at instanceof Date ? at.getTime() : Number(at)
+  if (!Number.isFinite(ms)) return 0
+  const { year, month } = getEffectiveJstPeriod(new Date(ms))
+  const start = Date.UTC(year, month, 2) - 9 * 60 * 60 * 1000
+  return Math.max(0, (ms - start) / (24 * 60 * 60 * 1000))
+}
+
 export type UmaMonthRecord = {
   year?: number
   month?: number
