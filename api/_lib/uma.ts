@@ -7,6 +7,7 @@ import {
   getActiveCutoffMs,
   getFullPeriodFanStats,
   getMemberFanStats,
+  getPeriodElapsedDays,
   getTodayFanGain,
   isMemberActive,
   pickCurrentMonthRecord,
@@ -40,23 +41,49 @@ const RANK_GRADE_NAMES: Record<string, string> = {
 
 export type RankThreshold = {
   name: string
+  current_min_fans?: number | null
   current_fans_per_day?: number | null
+  last_month_fans_per_day?: number | null
 }
 
 let thresholdCache: { at: number; rows: RankThreshold[] } | null = null
 const THRESHOLD_TTL_MS = 10 * 60 * 1000
 const CLUB_CAPACITY = 30
 
+/**
+ * Club fans per day needed to hold a tier, steady through the day.
+ *
+ * uma.moe's current_fans_per_day divides the live minimum fans by the day number with today
+ * counted whole, so right after each reset it fell to about half (day 2) and climbed back over
+ * the day. Divide by the real time elapsed instead, with last month's pace standing in for one
+ * day's worth so the first hours of the month are not noise. Same maths as the bot.
+ */
+export function steadyClubFansPerDay(row: RankThreshold | undefined, asOf: Date | number = Date.now()) {
+  if (!row) return null
+  const minFans = Number(row.current_min_fans)
+  if (row.current_min_fans == null || !Number.isFinite(minFans)) {
+    const perDay = Number(row.current_fans_per_day)
+    return row.current_fans_per_day != null && Number.isFinite(perDay) ? perDay : null
+  }
+  const elapsed = getPeriodElapsedDays(asOf)
+  const lastMonth = Number(row.last_month_fans_per_day)
+  if (row.last_month_fans_per_day != null && Number.isFinite(lastMonth) && lastMonth > 0) {
+    return (lastMonth + minFans) / (1 + elapsed)
+  }
+  return minFans / Math.max(1, elapsed)
+}
+
 export function dailyTargetFromThreshold(
   rankGrade: string | null | undefined,
   thresholds: RankThreshold[],
   fallback: number,
+  asOf: Date | number = Date.now(),
 ) {
   const name = RANK_GRADE_NAMES[String(rankGrade || '').toLowerCase()]
   if (!name) return fallback
   const row = thresholds.find((item) => item.name === name)
-  const clubDaily = Number(row?.current_fans_per_day)
-  if (!Number.isFinite(clubDaily) || clubDaily <= 0) return fallback
+  const clubDaily = steadyClubFansPerDay(row, asOf)
+  if (clubDaily == null || !Number.isFinite(clubDaily) || clubDaily <= 0) return fallback
   return Math.max(1, Math.round(clubDaily / CLUB_CAPACITY))
 }
 
@@ -75,9 +102,11 @@ export async function withResolvedDailyTargets<T extends ClubConfig>(clubs: T[])
   if (!withStored.some((club) => club.dynamicRequirement)) return withStored
   try {
     const thresholds = await fetchRankThresholds()
+    // Divide by the time the live numbers were fetched, not a later clock.
+    const asOf = thresholdCache?.at ?? Date.now()
     return withStored.map((club) => (
       club.dynamicRequirement
-        ? { ...club, dailyTarget: dailyTargetFromThreshold(club.rankGrade, thresholds, club.dailyTarget) }
+        ? { ...club, dailyTarget: dailyTargetFromThreshold(club.rankGrade, thresholds, club.dailyTarget, asOf) }
         : club
     ))
   } catch (error) {
