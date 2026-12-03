@@ -223,6 +223,8 @@ export type PublicData = {
   guildId?: string
   slug?: string | null
   site?: {
+    /** The page title: the name staff gave the site, or the Discord server's name. */
+    title?: string | null
     siteName?: string
     networkName?: string
     description?: string

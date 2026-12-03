@@ -42,7 +42,15 @@
 }
 .club-card-stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .club-card-stats span { display: block; color: var(--club-muted); font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
-.club-card-stats strong { font-size: 1rem; font-variant-numeric: tabular-nums; line-height: 1.2; color: var(--club-text); overflow-wrap: anywhere; }
+.club-card-stats strong { font-size: 1rem; font-variant-numeric: tabular-nums; line-height: 1.2; color: var(--club-text); white-space: nowrap; }
+/* A narrow card can't fit two nine-digit numbers side by side, so each stat gets its own row
+   (label left, number right) instead of breaking a number mid-digit. */
+.club-card { container-type: inline-size; }
+@container (max-width: 300px) {
+  .club-card-stats { grid-template-columns: 1fr; gap: 8px; }
+  .club-card-stats > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .club-card-stats span { margin-bottom: 0; }
+}
 .club-card-stats strong.gain { color: var(--gain); }
 .club-card-stats strong.requirement { font-size: .95rem; }
 .club-card-stats strong small { font-size: .65rem; color: var(--club-muted); font-weight: 600; margin-left: 2px; }

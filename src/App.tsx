@@ -89,6 +89,28 @@ function RankDelta({ delta }: { delta?: number | null }) {
   return <span className="rank-delta down" title="Positions lost today">▼ {Math.abs(delta)}</span>
 }
 
+/** The active theme's card colors, so "Pick colors" starts from what the card already looks like. */
+function themeCardColors(): { a: string; b: string } {
+  const style = getComputedStyle(document.documentElement)
+  const read = (name: string, fallback: string) => toHexColor(style.getPropertyValue(name).trim()) || fallback
+  const a = read('--club-card', '#3a2a32')
+  return { a, b: read('--club-card-2', a) }
+}
+
+function sameColors(x: { a: string; b: string }, y: { a: string; b: string }) {
+  return x.a.toLowerCase() === y.a.toLowerCase() && x.b.toLowerCase() === y.b.toLowerCase()
+}
+
+/** `<input type="color">` only takes #rrggbb. */
+function toHexColor(value: string): string | null {
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase()
+  const short = value.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i)
+  if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`.toLowerCase()
+  const rgb = value.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i)
+  if (rgb) return `#${rgb.slice(1, 4).map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('')}`
+  return null
+}
+
 function clubCardStyle(club: { cardColor?: string | null; cardColor2?: string | null }): CSSProperties | undefined {
   if (!club.cardColor) return undefined
   return {
@@ -117,7 +139,7 @@ function ClubOverviewCard({ club }: { club: Club & { members?: Member[] } }) {
         <strong>{club.monthlyFans != null ? number.format(club.monthlyFans) : '—'}</strong>
       </div>
       <div>
-        <span>Since yesterday</span>
+        <span title="Fans gained since the last daily tally">Since yesterday</span>
         <strong className={club.fansSinceYesterday != null && club.fansSinceYesterday > 0 ? 'gain' : ''}>
           {club.fansSinceYesterday != null
             ? `${club.fansSinceYesterday >= 0 ? '+' : ''}${number.format(club.fansSinceYesterday)}`
@@ -739,7 +761,9 @@ function PublicSite({ path, navigate }: { path: string; navigate: (to: string) =
     if (data?.theme) applySiteTheme(data.theme)
   }, [data?.theme])
 
-  const pageTitle = data ? (flagshipClub(data.clubs)?.name || site.siteName) : site.siteName
+  // A club network's own name (or its Discord server's), from the bot. The flagship club's name is
+  // only the fallback for a standalone page with no network behind it.
+  const pageTitle = data ? (data.site?.title || flagshipClub(data.clubs)?.name || site.siteName) : site.siteName
   useEffect(() => {
     if (data) document.title = pageTitle
   }, [data, pageTitle])
@@ -959,9 +983,12 @@ function StaffApplicants({
 type StaffPerson = { discordId: string; label: string; source: 'owner' | 'staff'; clubIds: string[] }
 type SettingsSection = 'clubs' | 'site' | 'staff'
 
+/** The staff page's view of the site: its address and the name shown as the public page title. */
+type SiteInfo = { guildId: string; slug: string | null; siteName: string; serverName: string | null }
+
 const SETTINGS_SECTIONS: Array<{ id: SettingsSection; label: string; hint: string }> = [
   { id: 'clubs', label: 'Clubs', hint: 'Requirements, looks and Discord posts' },
-  { id: 'site', label: 'Site', hint: 'Theme, address and applications' },
+  { id: 'site', label: 'Site', hint: 'Name, theme, address and applications' },
   { id: 'staff', label: 'Staff', hint: 'Who can open this page' },
 ]
 
@@ -994,7 +1021,7 @@ function StaffSettings({
   theme: string
   clubs: Club[]
   applyWebhookUrl: string
-  site: { guildId: string; slug: string | null } | null
+  site: SiteInfo | null
   canRenameSite: boolean
   premium: boolean
   reload: () => Promise<void>
@@ -1255,8 +1282,10 @@ function ClubEditor({
         promotionEnabled: form.get('promotionEnabled') === 'on',
         dynamicRequirement: dynamic,
         rankGrade: String(form.get('rankGrade') || '') || null,
-        cardColor: colors?.a || null,
-        cardColor2: colors?.b || null,
+        // Colors left at the theme's own aren't a choice; saving them would pin the card to this theme.
+        ...(colors && !sameColors(colors, themeCardColors())
+          ? { cardColor: colors.a, cardColor2: colors.b }
+          : { cardColor: null, cardColor2: null }),
       })
       const patch: ClubPostingPatch = {}
       if (premium && format !== savedFormat) patch.leaderboardFormat = format
@@ -1322,7 +1351,7 @@ function ClubEditor({
         ) : (
           <>
             <span className="muted">Card uses the site theme colors.</span>
-            <button type="button" onClick={() => setColors({ a: '#3a2a32', b: '#4a3540' })}>Pick colors</button>
+            <button type="button" onClick={() => setColors(themeCardColors())}>Pick colors</button>
           </>
         )}
       </div>
@@ -1434,7 +1463,7 @@ function SiteSettings({
 }: {
   theme: string
   applyWebhookUrl: string
-  site: { guildId: string; slug: string | null } | null
+  site: SiteInfo | null
   canRenameSite: boolean
   reload: () => Promise<void>
 }) {
@@ -1476,6 +1505,18 @@ function SiteSettings({
     }
   }
 
+  const saveName = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const name = String(new FormData(event.currentTarget).get('siteName') || '').trim()
+    void run(async () => {
+      const saved = await api.staffSaveSiteName(name)
+      await reload()
+      return saved.siteName
+        ? `The public page is now titled ${saved.siteName}.`
+        : `The public page uses the server name${site?.serverName ? `, ${site.serverName}` : ''}.`
+    })
+  }
+
   const saveWebhook = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const url = String(new FormData(event.currentTarget).get('applyWebhookUrl') || '').trim()
@@ -1487,6 +1528,14 @@ function SiteSettings({
   }
 
   return <section className="panel settings-card">
+    {site ? (
+      <SettingsGroup title="Site name" hint="The title at the top of the public page. Leave it empty to use the Discord server's name.">
+        <form className="inline-form" key={site.siteName} onSubmit={saveName}>
+          <input name="siteName" aria-label="Site name" defaultValue={site.siteName} placeholder={site.serverName || 'Server name'} maxLength={60} autoComplete="off" />
+          <button className="primary" disabled={busy}>Save name</button>
+        </form>
+      </SettingsGroup>
+    ) : null}
     <SettingsGroup title="Color theme" hint="Used on the public site and these staff pages, for everyone.">
       <div className="theme-grid">
         {THEMES.map((item) => (
@@ -2443,7 +2492,7 @@ function StaffPage() {
   const [staffPeople, setStaffPeople] = useState<Array<{ discordId: string; label: string; source: 'owner' | 'staff'; clubIds: string[] }>>([])
   const [theme, setTheme] = useState('blossom')
   const [applyWebhookUrl, setApplyWebhookUrl] = useState('')
-  const [siteInfo, setSiteInfo] = useState<{ guildId: string; slug: string | null } | null>(null)
+  const [siteInfo, setSiteInfo] = useState<SiteInfo | null>(null)
   const [canRenameSite, setCanRenameSite] = useState(false)
   const [premium, setPremium] = useState(false)
   const [profileUmaId, setProfileUmaId] = useState<string | null>(null)
@@ -2484,7 +2533,12 @@ function StaffPage() {
       applySiteTheme(clubPayload.theme)
     }
     setApplyWebhookUrl(clubPayload.applyWebhookUrl || '')
-    setSiteInfo(clubPayload.site ? { guildId: clubPayload.site.guildId, slug: clubPayload.site.slug || null } : null)
+    setSiteInfo(clubPayload.site ? {
+      guildId: clubPayload.site.guildId,
+      slug: clubPayload.site.slug || null,
+      siteName: clubPayload.siteName || '',
+      serverName: clubPayload.serverName || null,
+    } : null)
     setCanRenameSite(clubPayload.canRenameSite === true)
     setPremium(clubPayload.premium === true)
     setAssignments(plan.assignments)
