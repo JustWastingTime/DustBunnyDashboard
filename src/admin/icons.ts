@@ -47,9 +47,32 @@ function family(category: string) {
   return key
 }
 
+// Evolved variants of the category icons (GameTora icon ids ending in 6).
+const EVO_SKILL_ICON_IDS: Record<string, number> = {
+  speed: 10016,
+  stamina: 10026,
+  power: 10036,
+  guts: 10046,
+  gate: 10056,
+  super7: 10066,
+  velocity: 20016,
+  recovery: 20026,
+  accel: 20046,
+  flow: 20056,
+  focus: 20066,
+  vision: 20096,
+  velocitydebuff: 30016,
+  acceldebuff: 30026,
+  recoverydebuff: 30056,
+  visiondebuff: 30076,
+}
+
 export function skillIcon(category: string) {
   const key = family(category)
-  return SKILL_ICONS[key] || SKILL_ICONS[category.toLowerCase()] || ''
+  const lower = category.toLowerCase()
+  const evoId = lower.startsWith('evo') ? EVO_SKILL_ICON_IDS[key] : undefined
+  if (evoId) return `https://media.gametora.com/umamusume/skills/icon/${evoId}.png`
+  return SKILL_ICONS[key] || SKILL_ICONS[lower] || ''
 }
 
 export const SKILL_TYPE_FILTERS: Array<{ id: string; label: string; icon: string; families: string[] }> = [
@@ -96,17 +119,17 @@ function categoryLabel(value: string) {
 
 export const SKILL_CATEGORIES = [
   'speed', 'goldenspeed', 'speednegative', 'evospeed',
-  'stamina', 'goldenstamina', 'staminanegative',
-  'power', 'goldenpower', 'powernegative',
-  'guts', 'gutsnegative',
-  'gate', 'gatenegative',
-  'super7', 'goldensuper7',
-  'recovery', 'goldenrecovery', 'rainbowrecovery', 'recoverynegative', 'recoverydebuff', 'goldenrecoverydebuff',
-  'velocity', 'goldenvelocity', 'rainbowvelocity', 'velocitynegative', 'goldenvelocitynegative', 'velocitydebuff', 'goldenvelocitydebuff',
-  'accel', 'goldenaccel', 'rainbowaccel', 'accelnegative', 'acceldebuff', 'goldenacceldebuff',
-  'flow', 'goldenflow',
-  'focus', 'goldenfocus', 'focusnegative',
-  'vision', 'goldenvision', 'visiondebuff', 'goldenvisiondebuff',
+  'stamina', 'goldenstamina', 'staminanegative', 'evostamina',
+  'power', 'goldenpower', 'powernegative', 'evopower',
+  'guts', 'gutsnegative', 'evoguts',
+  'gate', 'gatenegative', 'evogate',
+  'super7', 'goldensuper7', 'evosuper7',
+  'recovery', 'goldenrecovery', 'rainbowrecovery', 'recoverynegative', 'evorecovery', 'recoverydebuff', 'goldenrecoverydebuff', 'evorecoverydebuff',
+  'velocity', 'goldenvelocity', 'rainbowvelocity', 'velocitynegative', 'goldenvelocitynegative', 'evovelocity', 'velocitydebuff', 'goldenvelocitydebuff', 'evovelocitydebuff',
+  'accel', 'goldenaccel', 'rainbowaccel', 'accelnegative', 'evoaccel', 'acceldebuff', 'goldenacceldebuff', 'evoacceldebuff',
+  'flow', 'goldenflow', 'evoflow',
+  'focus', 'goldenfocus', 'focusnegative', 'evofocus',
+  'vision', 'goldenvision', 'evovision', 'visiondebuff', 'goldenvisiondebuff', 'evovisiondebuff',
   'frenzy', 'runaway', 'carnival',
 ].map((value) => ({ value, label: categoryLabel(value) }))
 
