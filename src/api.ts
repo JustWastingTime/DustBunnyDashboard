@@ -46,7 +46,7 @@ export const api = {
     theme?: string
     applyWebhookUrl?: string
     staff?: Array<{ discordId: string; label: string; source: 'owner' | 'staff'; clubIds: string[] }>
-    site?: { guildId: string; slug: string | null }
+    site?: { guildId: string; slug: string | null; nameTag?: string }
     /** Site owners and server admins may change the URL name. */
     canRenameSite?: boolean
     /** Premium server: image leaderboards and the full monthly report. */
@@ -80,6 +80,11 @@ export const api = {
     request<{ theme: string }>('/api/clubs', {
       method: 'PUT',
       body: JSON.stringify({ site: true, theme }),
+    }),
+  staffSaveNameTag: (nameTag: string) =>
+    request<{ nameTag: string }>('/api/clubs', {
+      method: 'PUT',
+      body: JSON.stringify({ site: true, nameTag }),
     }),
   staffSaveWebhook: (applyWebhookUrl: string) =>
     request<{ applyWebhookUrl: string }>('/api/clubs', {

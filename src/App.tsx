@@ -994,7 +994,7 @@ function StaffSettings({
   theme: string
   clubs: Club[]
   applyWebhookUrl: string
-  site: { guildId: string; slug: string | null } | null
+  site: { guildId: string; slug: string | null; nameTag?: string } | null
   canRenameSite: boolean
   premium: boolean
   reload: () => Promise<void>
@@ -1021,7 +1021,7 @@ function StaffSettings({
     </nav>
     {section === 'clubs' && <ClubsSettings clubs={clubs} premium={premium} reload={reload} />}
     {section === 'site' && (
-      <SiteSettings theme={theme} applyWebhookUrl={applyWebhookUrl} site={site} canRenameSite={canRenameSite} reload={reload} />
+      <SiteSettings theme={theme} applyWebhookUrl={applyWebhookUrl} site={site} canRenameSite={canRenameSite} premium={premium} reload={reload} />
     )}
     {section === 'staff' && <StaffAccessSettings members={members} directory={directory} staff={staff} reload={reload} />}
   </div>
@@ -1430,12 +1430,14 @@ function SiteSettings({
   applyWebhookUrl,
   site,
   canRenameSite,
+  premium,
   reload,
 }: {
   theme: string
   applyWebhookUrl: string
-  site: { guildId: string; slug: string | null } | null
+  site: { guildId: string; slug: string | null; nameTag?: string } | null
   canRenameSite: boolean
+  premium: boolean
   reload: () => Promise<void>
 }) {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
@@ -1486,6 +1488,18 @@ function SiteSettings({
     })
   }
 
+  const saveNameTag = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const tag = String(new FormData(event.currentTarget).get('nameTag') || '').trim()
+    void run(async () => {
+      const saved = await api.staffSaveNameTag(tag)
+      await reload()
+      return saved.nameTag
+        ? `Saved. ${saved.nameTag} is now drawn in each club's card color on the image leaderboards.`
+        : 'Club tag cleared.'
+    })
+  }
+
   return <section className="panel settings-card">
     <SettingsGroup title="Color theme" hint="Used on the public site and these staff pages, for everyone.">
       <div className="theme-grid">
@@ -1515,6 +1529,17 @@ function SiteSettings({
           <button className="primary" disabled={busy}>Save address</button>
         </form>
         <p className="muted small">Renaming breaks old links, so update any you've shared.</p>
+      </SettingsGroup>
+    ) : null}
+    {site ? (
+      <SettingsGroup
+        title="Club tag"
+        hint={`The tag members add to their in-game name, like @BUNS. On image leaderboards it is drawn in the club's card color, with a count of who wears it.${premium ? '' : ' Image leaderboards are a premium feature.'}`}
+      >
+        <form className="inline-form" key={site.nameTag || ''} onSubmit={saveNameTag}>
+          <input name="nameTag" aria-label="Club tag" defaultValue={site.nameTag || ''} placeholder="@BUNS" maxLength={16} autoComplete="off" spellCheck={false} />
+          <button className="primary" disabled={busy}>Save tag</button>
+        </form>
       </SettingsGroup>
     ) : null}
     <SettingsGroup title="Applications channel" hint="In the Discord channel for applications, create a webhook and paste its URL. Each new application is posted there.">
@@ -2443,7 +2468,7 @@ function StaffPage() {
   const [staffPeople, setStaffPeople] = useState<Array<{ discordId: string; label: string; source: 'owner' | 'staff'; clubIds: string[] }>>([])
   const [theme, setTheme] = useState('blossom')
   const [applyWebhookUrl, setApplyWebhookUrl] = useState('')
-  const [siteInfo, setSiteInfo] = useState<{ guildId: string; slug: string | null } | null>(null)
+  const [siteInfo, setSiteInfo] = useState<{ guildId: string; slug: string | null; nameTag?: string } | null>(null)
   const [canRenameSite, setCanRenameSite] = useState(false)
   const [premium, setPremium] = useState(false)
   const [profileUmaId, setProfileUmaId] = useState<string | null>(null)
@@ -2484,7 +2509,7 @@ function StaffPage() {
       applySiteTheme(clubPayload.theme)
     }
     setApplyWebhookUrl(clubPayload.applyWebhookUrl || '')
-    setSiteInfo(clubPayload.site ? { guildId: clubPayload.site.guildId, slug: clubPayload.site.slug || null } : null)
+    setSiteInfo(clubPayload.site ? { guildId: clubPayload.site.guildId, slug: clubPayload.site.slug || null, nameTag: clubPayload.site.nameTag || '' } : null)
     setCanRenameSite(clubPayload.canRenameSite === true)
     setPremium(clubPayload.premium === true)
     setAssignments(plan.assignments)
