@@ -1247,6 +1247,9 @@ function ClubEditor({
   const savedReport = club.reportChannelId || ''
   const savedBoard = club.leaderboardChannelId || ''
   const [dynamic, setDynamic] = useState(club.dynamicRequirement === true)
+  const [grade, setGrade] = useState(club.rankGrade || '')
+  // The tier followed: the club rank picked above, else the one the bot already follows.
+  const followTier = rankGradeOptions.find((option) => option.value === grade)?.label || club.targetTier || ''
   const [colors, setColors] = useState<{ a: string; b: string } | null>(
     club.cardColor ? { a: club.cardColor, b: club.cardColor2 || club.cardColor } : null,
   )
@@ -1330,7 +1333,7 @@ function ClubEditor({
       <div className="settings-grid">
         <label>Display name<input name="name" required defaultValue={club.name} /></label>
         <label>Club rank
-          <select name="rankGrade" defaultValue={club.rankGrade || ''}>
+          <select name="rankGrade" value={grade} onChange={(event) => setGrade(event.target.value)}>
             <option value="">No rank badge</option>
             {rankGradeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
@@ -1362,7 +1365,13 @@ function ClubEditor({
         <input type="checkbox" checked={dynamic} onChange={(event) => setDynamic(event.target.checked)} />
         <span>
           <strong>Follow the uma.moe rank threshold</strong>
-          <small>Uses the club rank above and uma.moe's live fans-per-day threshold, split across 30 members.{dynamic && club.dynamicRequirement ? ` Live value: ${number.format(club.dailyTarget)} / member / day.` : ''}</small>
+          <small>
+            {followTier
+              ? `Uses uma.moe's live fans-per-day threshold for ${followTier} (the club rank above), split across 30 members.`
+              : 'Pick a club rank above first. Uses its live fans-per-day threshold from uma.moe, split across 30 members.'}
+            {dynamic && club.dynamicRequirement ? ` Live value: ${number.format(club.dailyTarget)} / member / day.` : ''}
+            {' '}This is also the bot's target in Discord.
+          </small>
         </span>
       </label>
       <div className="settings-grid three">
