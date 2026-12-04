@@ -916,6 +916,9 @@ dt { color: var(--muted); font-size: .68rem; }dd { margin: 3px 0 0; font-weight:
 .color-field input[type="color"] { height: 38px; padding: 3px; }
 .color-preview { display: flex; align-items: flex-end; width: 150px; height: 58px; padding: 8px 10px; border-radius: 12px; color: var(--club-text); font-weight: 800; font-size: .8rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .color-field > .muted { align-self: center; font-size: .84rem; }
+.name-tag-form { display: grid; gap: 12px; }
+.tag-preview { display: flex; align-items: center; gap: 1px; height: 38px; padding: 0 14px; border-radius: 10px; color: #e8eaf0; font-size: .95rem; white-space: nowrap; }
+.tag-preview b { font-weight: 800; color: #f5b400; }
 .switch-row { display: grid !important; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .switch-row input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent-dark); }
 .switch-row strong { display: block; color: var(--ink); font-size: .9rem; }

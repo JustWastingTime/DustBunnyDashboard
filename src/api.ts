@@ -46,7 +46,7 @@ export const api = {
     theme?: string
     applyWebhookUrl?: string
     staff?: Array<{ discordId: string; label: string; source: 'owner' | 'staff'; clubIds: string[] }>
-    site?: { guildId: string; slug: string | null; nameTag?: string }
+    site?: { guildId: string; slug: string | null; nameTag?: string; nameTagColor?: string }
     /** The public page title staff set; empty when it uses the Discord server name. */
     siteName?: string
     serverName?: string | null
@@ -89,10 +89,10 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ site: true, siteName }),
     }),
-  staffSaveNameTag: (nameTag: string) =>
-    request<{ nameTag: string }>('/api/clubs', {
+  staffSaveNameTag: (nameTag: string, nameTagColor: string) =>
+    request<{ nameTag: string; nameTagColor: string }>('/api/clubs', {
       method: 'PUT',
-      body: JSON.stringify({ site: true, nameTag }),
+      body: JSON.stringify({ site: true, nameTag, nameTagColor }),
     }),
   staffSaveWebhook: (applyWebhookUrl: string) =>
     request<{ applyWebhookUrl: string }>('/api/clubs', {

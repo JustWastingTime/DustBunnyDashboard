@@ -984,7 +984,7 @@ type StaffPerson = { discordId: string; label: string; source: 'owner' | 'staff'
 type SettingsSection = 'clubs' | 'site' | 'staff'
 
 /** The staff page's view of the site: its address and the name shown as the public page title. */
-type SiteInfo = { guildId: string; slug: string | null; siteName: string; serverName: string | null; nameTag?: string }
+type SiteInfo = { guildId: string; slug: string | null; siteName: string; serverName: string | null; nameTag?: string; nameTagColor?: string }
 
 const SETTINGS_SECTIONS: Array<{ id: SettingsSection; label: string; hint: string }> = [
   { id: 'clubs', label: 'Clubs', hint: 'Requirements, looks and Discord posts' },
@@ -1454,6 +1454,41 @@ function ClubEditor({
   </form>
 }
 
+// The board's dark panel, so the preview shows the tag as it will look on the image.
+const TAG_PREVIEW_BG = '#181b24'
+const TAG_DEFAULT_COLOR = '#f5b400'
+
+function NameTagForm({ site, busy, onSave }: { site: SiteInfo; busy: boolean; onSave: (tag: string, color: string) => void }) {
+  const [tag, setTag] = useState(site.nameTag || '')
+  const [color, setColor] = useState(site.nameTagColor || '')
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    onSave(tag.trim(), color)
+  }
+  return <form className="name-tag-form" onSubmit={submit}>
+    <div className="inline-form">
+      <input name="nameTag" aria-label="Club tag" value={tag} onChange={(event) => setTag(event.target.value)} placeholder="@BUNS" maxLength={16} autoComplete="off" spellCheck={false} />
+      <button className="primary" disabled={busy}>Save tag</button>
+    </div>
+    <div className="color-field">
+      <span className="tag-preview" style={{ background: TAG_PREVIEW_BG }} aria-hidden="true">
+        Trainer<b style={color ? { color } : undefined}>{tag.trim() || '@TAG'}</b>
+      </span>
+      {color ? (
+        <>
+          <label>Tag color<input type="color" value={color} onChange={(event) => setColor(event.target.value)} /></label>
+          <button type="button" className="link-button" onClick={() => setColor('')}>Use each club's card color</button>
+        </>
+      ) : (
+        <>
+          <span className="muted">Each club's tag uses its card color.</span>
+          <button type="button" onClick={() => setColor(TAG_DEFAULT_COLOR)}>Pick one color for all clubs</button>
+        </>
+      )}
+    </div>
+  </form>
+}
+
 function SiteSettings({
   theme,
   applyWebhookUrl,
@@ -1529,15 +1564,14 @@ function SiteSettings({
     })
   }
 
-  const saveNameTag = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const tag = String(new FormData(event.currentTarget).get('nameTag') || '').trim()
+  const saveNameTag = (tag: string, color: string) => {
     void run(async () => {
-      const saved = await api.staffSaveNameTag(tag)
+      const saved = await api.staffSaveNameTag(tag, color)
       await reload()
-      return saved.nameTag
-        ? `Saved. ${saved.nameTag} is now drawn in each club's card color on the image leaderboards.`
-        : 'Club tag cleared.'
+      if (!saved.nameTag) return 'Club tag cleared.'
+      return saved.nameTagColor
+        ? `Saved. ${saved.nameTag} is now drawn in that color on every club's image leaderboard.`
+        : `Saved. ${saved.nameTag} is now drawn in each club's card color on the image leaderboards.`
     })
   }
 
@@ -1583,12 +1617,9 @@ function SiteSettings({
     {site ? (
       <SettingsGroup
         title="Club tag"
-        hint={`The tag members add to their in-game name, like @BUNS. On image leaderboards it is drawn in the club's card color, with a count of who wears it.${premium ? '' : ' Image leaderboards are a premium feature.'}`}
+        hint={`The tag members add to their in-game name, like @BUNS. On image leaderboards it is drawn in color, with a count of who wears it.${premium ? '' : ' Image leaderboards are a premium feature.'}`}
       >
-        <form className="inline-form" key={site.nameTag || ''} onSubmit={saveNameTag}>
-          <input name="nameTag" aria-label="Club tag" defaultValue={site.nameTag || ''} placeholder="@BUNS" maxLength={16} autoComplete="off" spellCheck={false} />
-          <button className="primary" disabled={busy}>Save tag</button>
-        </form>
+        <NameTagForm key={`${site.nameTag || ''}|${site.nameTagColor || ''}`} site={site} busy={busy} onSave={saveNameTag} />
       </SettingsGroup>
     ) : null}
     <SettingsGroup title="Applications channel" hint="In the Discord channel for applications, create a webhook and paste its URL. Each new application is posted there.">
@@ -2564,6 +2595,7 @@ function StaffPage() {
       siteName: clubPayload.siteName || '',
       serverName: clubPayload.serverName || null,
       nameTag: clubPayload.site.nameTag || '',
+      nameTagColor: clubPayload.site.nameTagColor || '',
     } : null)
     setCanRenameSite(clubPayload.canRenameSite === true)
     setPremium(clubPayload.premium === true)
