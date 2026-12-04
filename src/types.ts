@@ -29,6 +29,8 @@ export type Club = {
   cardColor2?: string | null
   sortOrder?: number
   dynamicRequirement?: boolean
+  /** uma.moe tier the club's target follows ('S+'), shared with the bot's /club target. */
+  targetTier?: string | null
   storedDailyTarget?: number
   showTotal?: boolean
   showAvg?: boolean
