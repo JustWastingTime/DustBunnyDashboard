@@ -49,7 +49,7 @@ export type LeaderboardFormat = 'image' | 'embed'
 
 export type DiscordChannel = { id: string; name: string; category: string | null }
 
-export type BirthdaySettings = { enabled: boolean; channelId: string | null; utcOffset: number }
+export type BirthdaySettings = { enabled: boolean; channelId: string | null }
 
 export type BirthdayMember = {
   discordId: string
