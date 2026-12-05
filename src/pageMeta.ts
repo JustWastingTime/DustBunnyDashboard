@@ -1,7 +1,7 @@
 // Link preview text for the sections that are not club dashboards.
 // Discord and other crawlers read the HTML without running JS, so the build
-// writes a copy of index.html per section (gamba.html, admin.html) with these
-// tags, and the server sends that copy for /gamba/* and /admin/*.
+// writes a copy of index.html per section (gamba.html, admin.html, help.html)
+// with these tags, and the server sends that copy for /gamba/*, /admin/* and /help.
 
 export type PageMeta = {
   title: string
@@ -21,6 +21,11 @@ export const sectionMeta = {
     description: 'Admin panel for the Tazuna bot: game data, clubs, premium servers and gamba races.',
     themeColor: '#5ee0a0',
     noindex: true,
+  },
+  help: {
+    title: 'Tazuna guide',
+    description: 'Every Tazuna command explained, for players and for club staff. Always matches the bot.',
+    themeColor: '#e57a9b',
   },
 } satisfies Record<string, PageMeta>
 

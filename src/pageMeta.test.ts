@@ -3,7 +3,9 @@ import index from '../index.html?raw'
 import { sectionForPath, sectionMeta, withPageMeta } from './pageMeta'
 
 describe('sectionForPath', () => {
-  it('matches gamba and admin routes only', () => {
+  it('matches gamba, admin and help routes only', () => {
+    expect(sectionForPath('/help')).toBe('help')
+    expect(sectionForPath('/helpers')).toBeNull()
     expect(sectionForPath('/gamba')).toBe('gamba')
     expect(sectionForPath('/gamba/brackets')).toBe('gamba')
     expect(sectionForPath('/admin/premium')).toBe('admin')

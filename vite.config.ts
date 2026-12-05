@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { sectionMeta, withPageMeta } from './src/pageMeta.js'
 
-// Writes gamba.html and admin.html next to index.html, each with its own
+// Writes gamba.html, admin.html and help.html next to index.html, each with its own
 // title, description and embed tags, so link previews for those sections do
 // not describe the club dashboards.
 function sectionPages(): Plugin {

@@ -12,6 +12,7 @@ import { site, applyRuntimeSite } from './site'
 import { applySiteTheme, THEMES } from './themes'
 import { AdminApp } from './admin/AdminApp'
 import { PaddockApp } from './gamba/PaddockApp'
+import { HelpApp } from './help/HelpApp'
 import { authLoginHref, restPath, tenantFromPath, tenantPrefix } from './guild'
 import './App.css'
 
@@ -205,7 +206,7 @@ function usePath() {
   }, [])
   const navigate = (to: string) => {
     const prefix = tenantPrefix()
-    const next = to.startsWith('/g/') || to.startsWith('/api') || to.startsWith('/admin') || to.startsWith('/gamba')
+    const next = to.startsWith('/g/') || to.startsWith('/api') || to.startsWith('/admin') || to.startsWith('/gamba') || to.startsWith('/help')
       ? to
       : `${prefix}${to.startsWith('/') ? to : `/${to}`}`
     if (next === path) return
@@ -3317,6 +3318,7 @@ function TenantLanding() {
   return <main className="center-message">
     <h1>Tazuna club dashboards</h1>
     <p>Premium servers open their dashboard from <code>/club dashboard</code> in Discord, or pick a network below.</p>
+    <p><a href="/help">How to use Tazuna: every command, explained</a></p>
     {error && <p className="notice error">{error}</p>}
     <div className="button-row" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
       {tenants.map((tenant) => (
@@ -3332,6 +3334,7 @@ function OnlineApp() {
   const { path, navigate } = usePath()
   if (path === '/admin' || path.startsWith('/admin/')) return <AdminApp path={path} navigate={navigate} />
   if (path === '/gamba' || path.startsWith('/gamba/') || path.startsWith('/gamba?')) return <PaddockApp path={path} navigate={navigate} />
+  if (path === '/help' || path.startsWith('/help?') || path.startsWith('/help/')) return <HelpApp />
   const rest = tenantFromPath(path) ? restPath(path) : path
   if (!tenantFromPath(path) && (path === '/' || path === '/g' || path === '/g/')) return <TenantLanding />
   if (rest.startsWith('/staff')) return <StaffPage />
