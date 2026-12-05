@@ -7,7 +7,7 @@ import {
 import { api } from './api'
 import { assessMember } from './assess'
 import { MemberProfileModal } from './MemberProfile'
-import type { Applicant, Assignment, Band, BlacklistEntry, Club, ClubPostingPatch, DashboardState, DiscordChannel, LeaderboardFormat, Member, MemberDirectoryRow, PublicData, Status } from './types'
+import type { Applicant, Assignment, Band, BirthdayMember, BirthdayPayload, BlacklistEntry, Club, ClubPostingPatch, DashboardState, DiscordChannel, LeaderboardFormat, Member, MemberDirectoryRow, PublicData, Status } from './types'
 import { site, applyRuntimeSite } from './site'
 import { applySiteTheme, THEMES } from './themes'
 import { AdminApp } from './admin/AdminApp'
@@ -981,7 +981,7 @@ function StaffApplicants({
 }
 
 type StaffPerson = { discordId: string; label: string; source: 'owner' | 'staff'; clubIds: string[] }
-type SettingsSection = 'clubs' | 'site' | 'staff'
+type SettingsSection = 'clubs' | 'site' | 'birthdays' | 'staff'
 
 /** The staff page's view of the site: its address and the name shown as the public page title. */
 type SiteInfo = { guildId: string; slug: string | null; siteName: string; serverName: string | null; nameTag?: string; nameTagColor?: string }
@@ -989,6 +989,7 @@ type SiteInfo = { guildId: string; slug: string | null; siteName: string; server
 const SETTINGS_SECTIONS: Array<{ id: SettingsSection; label: string; hint: string }> = [
   { id: 'clubs', label: 'Clubs', hint: 'Requirements, looks and Discord posts' },
   { id: 'site', label: 'Site', hint: 'Name, theme, address and applications' },
+  { id: 'birthdays', label: 'Birthdays', hint: 'Wishes channel and members’ birthdays' },
   { id: 'staff', label: 'Staff', hint: 'Who can open this page' },
 ]
 
@@ -1050,6 +1051,7 @@ function StaffSettings({
     {section === 'site' && (
       <SiteSettings theme={theme} applyWebhookUrl={applyWebhookUrl} site={site} canRenameSite={canRenameSite} premium={premium} reload={reload} />
     )}
+    {section === 'birthdays' && <BirthdaySettingsPanel />}
     {section === 'staff' && <StaffAccessSettings members={members} directory={directory} staff={staff} reload={reload} />}
   </div>
 }
@@ -1731,6 +1733,203 @@ function StaffAccessSettings({
         </select>
         <button className="primary" disabled={busy || !candidates.length}>Add to staff</button>
       </form>
+    </SettingsGroup>
+    {message ? <p className={`notice ${message.error ? 'error' : ''}`} role="status">{message.text}</p> : null}
+  </section>
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+const UTC_OFFSETS = [-12, -11, -10, -9.5, -9, -8, -7, -6, -5, -4, -3.5, -3, -2, -1, 0, 1, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 8, 9, 9.5, 10, 10.5, 11, 12, 13, 14]
+
+function formatUtcOffset(offset: number) {
+  if (!offset) return 'UTC'
+  const abs = Math.abs(offset)
+  const hours = Math.floor(abs)
+  const minutes = Math.round((abs - hours) * 60)
+  return `UTC${offset > 0 ? '+' : '-'}${hours}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''}`
+}
+
+function formatMemberBirthday(member: { month: number; day: number | null }) {
+  const month = MONTHS[member.month - 1] || '?'
+  return member.day ? `${month.slice(0, 3)} ${member.day}` : `${month} · month only`
+}
+
+/** Birthday wishes: where and when Tazuna posts them, and every member's saved birthday. */
+function BirthdaySettingsPanel() {
+  const [data, setData] = useState<BirthdayPayload | null>(null)
+  const [channels, setChannels] = useState<DiscordChannel[]>([])
+  const [channelError, setChannelError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [draft, setDraft] = useState<{ enabled: boolean; channelId: string; utcOffset: number } | null>(null)
+  const [editing, setEditing] = useState<{ discordId: string; month: number; day: string } | null>(null)
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [filter, setFilter] = useState('')
+
+  const adopt = (payload: BirthdayPayload) => {
+    setData(payload)
+    setDraft({ enabled: payload.settings.enabled, channelId: payload.settings.channelId || '', utcOffset: payload.settings.utcOffset })
+  }
+
+  useEffect(() => {
+    let live = true
+    api.staffBirthdays()
+      .then((payload) => { if (live) adopt(payload) })
+      .catch((reason) => { if (live) setLoadError((reason as Error).message) })
+    api.staffChannels()
+      .then((payload) => {
+        if (!live) return
+        setChannels(payload.channels || [])
+        setChannelError(payload.error || '')
+      })
+      .catch((reason) => { if (live) setChannelError((reason as Error).message) })
+    return () => { live = false }
+  }, [])
+
+  const run = async (work: () => Promise<string>) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      setMessage({ text: await work() })
+    } catch (reason) {
+      setMessage({ text: (reason as Error).message, error: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (loadError) return <section className="panel settings-card"><p className="notice error">{loadError}</p></section>
+  if (!data || !draft) return <section className="panel settings-card"><p className="muted birthday-loading">Loading birthdays…</p></section>
+
+  const dirty = draft.enabled !== data.settings.enabled
+    || draft.channelId !== (data.settings.channelId || '')
+    || draft.utcOffset !== data.settings.utcOffset
+
+  const saveSettings = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void run(async () => {
+      const saved = await api.staffSaveBirthdaySettings({ enabled: draft.enabled, channelId: draft.channelId || null, utcOffset: draft.utcOffset })
+      adopt(saved)
+      if (!saved.settings.enabled) return 'Birthday wishes are off. Saved birthdays are kept.'
+      if (!saved.settings.channelId) return 'Saved. Pick a channel so Tazuna knows where to post.'
+      return `Saved. Wishes go to ${channelLabel(channels, saved.settings.channelId)} at midnight ${formatUtcOffset(saved.settings.utcOffset)}.`
+    })
+  }
+
+  const sendTest = () => void run(async () => {
+    await api.staffTestBirthdayWish()
+    return `Test wish posted in ${channelLabel(channels, data.settings.channelId)}. No coins were given.`
+  })
+
+  const saveMember = (member: BirthdayMember) => {
+    if (!editing) return
+    const day = editing.day.trim() ? Number(editing.day) : null
+    void run(async () => {
+      adopt(await api.staffSaveMemberBirthday(member.discordId, editing.month, day))
+      setEditing(null)
+      return `${member.displayName || member.discordId}'s birthday is now ${formatMemberBirthday({ month: editing.month, day })}.`
+    })
+  }
+
+  const clearMember = (member: BirthdayMember) => {
+    if (!confirm(`Clear ${member.displayName || member.discordId}'s birthday? They can register it again with /birthday set.`)) return
+    void run(async () => {
+      adopt(await api.staffClearMemberBirthday(member.discordId))
+      return `Cleared. ${member.displayName || member.discordId} can register again with /birthday set.`
+    })
+  }
+
+  const thisMonth = new Date().getMonth() + 1
+  const query = filter.trim().toLowerCase()
+  const shown = data.members.filter((member) => !query
+    || (member.displayName || '').toLowerCase().includes(query)
+    || member.discordId.includes(query)
+    || (member.oshi || '').toLowerCase().includes(query))
+  const savedChannel = data.settings.channelId
+
+  return <section className="panel settings-card">
+    <SettingsGroup
+      title="Birthday wishes"
+      hint={<>Members save a birthday in Discord with <code>/birthday set</code>, either the month only or the month and day. The year is never asked. A full date gets its own post and {data.coins.fullDate.toLocaleString()} GambaCoins on the day; month only members share one post and {data.coins.monthOnly.toLocaleString()} coins each on the 1st. The gift is paid once a year per member, however many servers they are in.</>}
+    >
+      <form className="birthday-settings" onSubmit={saveSettings}>
+        <label className="switch-row">
+          <input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} />
+          <span>
+            <strong>Send birthday wishes in this server</strong>
+            <small>Turning this off stops the posts and gifts here. Saved birthdays are kept.</small>
+          </span>
+        </label>
+        <div className="settings-grid">
+          <label>Channel
+            <ChannelSelect
+              name="birthdayChannel"
+              channels={channels}
+              value={draft.channelId}
+              onChange={(value) => setDraft({ ...draft, channelId: value })}
+              fixed={[{ value: '', label: 'Pick a channel' }]}
+              disabled={!draft.enabled}
+            />
+            <small>Tazuna needs to see this channel and send messages in it.</small>
+          </label>
+          <label>Time zone
+            <select value={draft.utcOffset} disabled={!draft.enabled} onChange={(event) => setDraft({ ...draft, utcOffset: Number(event.target.value) })}>
+              {UTC_OFFSETS.map((offset) => <option key={offset} value={offset}>{formatUtcOffset(offset)}</option>)}
+            </select>
+            <small>Wishes go out at midnight here.</small>
+          </label>
+        </div>
+        {channelError ? <p className="notice error">{channelError}</p> : null}
+        <div className="birthday-actions">
+          <button className="primary" disabled={busy || !dirty}>Save</button>
+          <button type="button" disabled={busy || dirty || !savedChannel} onClick={sendTest} title={savedChannel ? '' : 'Save a channel first'}>Send a test wish</button>
+          {draft.enabled && !draft.channelId ? <span className="muted small">No channel yet, so nothing is posted.</span> : null}
+        </div>
+      </form>
+    </SettingsGroup>
+
+    <SettingsGroup
+      title={`Members · ${data.members.length}`}
+      hint={`Members can fix their own birthday once in the first ${data.fixWindowHours} hours. After that only staff can change it here. Changes apply in every server the member is wished in.`}
+      aside={data.members.length > 8 ? <input className="birthday-filter" type="search" placeholder="Find a member or oshi" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Find a member" /> : null}
+    >
+      {data.members.length === 0 ? (
+        <p className="muted">No birthdays yet. Tell your members about <code>/birthday set</code>.</p>
+      ) : (
+        <ul className="birthday-list">
+          {shown.map((member) => {
+            const isEditing = editing?.discordId === member.discordId
+            return <li key={member.discordId} className={member.month === thisMonth ? 'this-month' : ''}>
+              <span className="birthday-date">
+                <strong>{member.day ? member.day : '–'}</strong>
+                <small>{MONTHS[member.month - 1]?.slice(0, 3)}</small>
+              </span>
+              <span className="staff-who">
+                <strong>{member.displayName || 'Unknown member'}{!member.showInList ? <em className="birthday-tag">hidden from list</em> : null}</strong>
+                <small className="id">{member.discordId}{member.oshi ? ` · oshi ${member.oshi}` : ''}{member.day ? '' : ' · month only'}</small>
+              </span>
+              {isEditing ? (
+                <span className="birthday-edit">
+                  <select aria-label="Month" value={editing.month} onChange={(event) => setEditing({ ...editing, month: Number(event.target.value) })}>
+                    {MONTHS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
+                  </select>
+                  <input aria-label="Day" type="number" min={1} max={MONTH_DAYS[editing.month - 1]} placeholder="Day" value={editing.day} onChange={(event) => setEditing({ ...editing, day: event.target.value })} />
+                  <button type="button" className="primary" disabled={busy} onClick={() => saveMember(member)}>Save</button>
+                  <button type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
+                </span>
+              ) : (
+                <span className="birthday-row-actions">
+                  {member.giftThisYear ? <span className="staff-role owner" title="This year's GambaCoin gift was paid">Gift sent</span> : null}
+                  <button type="button" className="link-button" disabled={busy} onClick={() => setEditing({ discordId: member.discordId, month: member.month, day: member.day ? String(member.day) : '' })}>Edit</button>
+                  <button type="button" className="danger-link" disabled={busy} onClick={() => clearMember(member)}>Clear</button>
+                </span>
+              )}
+            </li>
+          })}
+          {shown.length === 0 ? <li className="muted">Nobody matches “{filter}”.</li> : null}
+        </ul>
+      )}
     </SettingsGroup>
     {message ? <p className={`notice ${message.error ? 'error' : ''}`} role="status">{message.text}</p> : null}
   </section>
