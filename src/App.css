@@ -856,7 +856,7 @@ dt { color: var(--muted); font-size: .68rem; }dd { margin: 3px 0 0; font-weight:
 .theme-swatch small { color: var(--muted); font-size: .72rem; }
 /* ── Staff Settings: section switcher + one card per section ─────────────── */
 .settings-page { display: flex; flex-direction: column; gap: 16px; }
-.settings-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.settings-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .settings-nav button {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
   text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--surface);
@@ -969,6 +969,36 @@ dt { color: var(--muted); font-size: .68rem; }dd { margin: 3px 0 0; font-weight:
 @media (max-width: 900px) {
   .tourney-add-grid { grid-template-columns: 1fr; }
   .tourney-teams { grid-template-columns: 1fr; }
+}
+
+/* Birthdays */
+.birthday-settings { display: flex; flex-direction: column; gap: 14px; }
+.birthday-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.birthday-loading { padding: 20px; }
+.birthday-filter { max-width: 220px; margin: 0; }
+.birthday-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 8px; }
+.birthday-months { display: flex; flex-wrap: wrap; gap: 4px; }
+.birthday-months button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; }
+.birthday-months button small { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: .68rem; }
+.birthday-months button.now { box-shadow: inset 0 -2px 0 var(--accent-dark); }
+.birthday-months button.active { border-color: var(--accent-dark); background: var(--accent-soft); color: var(--accent-dark); }
+.birthday-months button.active small { background: var(--accent-dark); color: #fff; }
+.birthday-empty { padding: 14px 0 4px; }
+.birthday-tag.gift { background: var(--accent-soft); color: var(--accent-dark); }
+.birthday-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.birthday-list li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.birthday-list li:last-child { border-bottom: 0; }
+.birthday-date { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: var(--surface-2); line-height: 1; }
+.birthday-date strong { font-size: 1rem; color: var(--ink); }
+.birthday-date small { margin-top: 3px; font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.birthday-tag { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: .66rem; font-weight: 700; font-style: normal; }
+.birthday-row-actions, .birthday-edit { display: flex; align-items: center; gap: 10px; }
+.birthday-edit select { width: auto; margin: 0; }
+.birthday-edit input { width: 76px; margin: 0; }
+@media (max-width: 600px) {
+  .birthday-list li { grid-template-columns: 44px minmax(0, 1fr); }
+  .birthday-list li > :last-child { grid-column: 2 / -1; justify-self: start; flex-wrap: wrap; }
+  .birthday-filter { max-width: none; width: 100%; }
 }
 
 /* In-flight feedback for staff actions (approve / waitlist / delete / add). */

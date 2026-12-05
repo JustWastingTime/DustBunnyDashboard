@@ -7,7 +7,7 @@ import {
 import { api } from './api'
 import { assessMember } from './assess'
 import { MemberProfileModal } from './MemberProfile'
-import type { Applicant, Assignment, Band, BlacklistEntry, Club, ClubPostingPatch, DashboardState, DiscordChannel, LeaderboardFormat, Member, MemberDirectoryRow, PublicData, Status } from './types'
+import type { Applicant, Assignment, Band, BirthdayMember, BirthdayPayload, BlacklistEntry, Club, ClubPostingPatch, DashboardState, DiscordChannel, LeaderboardFormat, Member, MemberDirectoryRow, PublicData, Status } from './types'
 import { site, applyRuntimeSite } from './site'
 import { applySiteTheme, THEMES } from './themes'
 import { AdminApp } from './admin/AdminApp'
@@ -982,7 +982,7 @@ function StaffApplicants({
 }
 
 type StaffPerson = { discordId: string; label: string; source: 'owner' | 'staff'; clubIds: string[] }
-type SettingsSection = 'clubs' | 'site' | 'staff'
+type SettingsSection = 'clubs' | 'site' | 'birthdays' | 'staff'
 
 /** The staff page's view of the site: its address and the name shown as the public page title. */
 type SiteInfo = { guildId: string; slug: string | null; siteName: string; serverName: string | null; nameTag?: string; nameTagColor?: string }
@@ -990,6 +990,7 @@ type SiteInfo = { guildId: string; slug: string | null; siteName: string; server
 const SETTINGS_SECTIONS: Array<{ id: SettingsSection; label: string; hint: string }> = [
   { id: 'clubs', label: 'Clubs', hint: 'Requirements, looks and Discord posts' },
   { id: 'site', label: 'Site', hint: 'Name, theme, address and applications' },
+  { id: 'birthdays', label: 'Birthdays', hint: 'Wishes channel and on/off' },
   { id: 'staff', label: 'Staff', hint: 'Who can open this page' },
 ]
 
@@ -1051,6 +1052,7 @@ function StaffSettings({
     {section === 'site' && (
       <SiteSettings theme={theme} applyWebhookUrl={applyWebhookUrl} site={site} canRenameSite={canRenameSite} premium={premium} reload={reload} />
     )}
+    {section === 'birthdays' && <BirthdaySetupPanel />}
     {section === 'staff' && <StaffAccessSettings members={members} directory={directory} staff={staff} reload={reload} />}
   </div>
 }
@@ -1733,6 +1735,239 @@ function StaffAccessSettings({
         <button className="primary" disabled={busy || !candidates.length}>Add to staff</button>
       </form>
     </SettingsGroup>
+    {message ? <p className={`notice ${message.error ? 'error' : ''}`} role="status">{message.text}</p> : null}
+  </section>
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+/** This month in Japan time, which is how the bot counts birthdays. */
+function jstMonth() {
+  return new Date(Date.now() + 9 * 3600 * 1000).getUTCMonth() + 1
+}
+
+function formatMemberBirthday(member: { month: number; day: number | null }) {
+  const month = MONTHS[member.month - 1] || '?'
+  return member.day ? `${month.slice(0, 3)} ${member.day}` : `${month} · month only`
+}
+
+/** Settings → Birthdays: where Tazuna posts the wishes and the monthly list. */
+function BirthdaySetupPanel() {
+  const [data, setData] = useState<BirthdayPayload | null>(null)
+  const [channels, setChannels] = useState<DiscordChannel[]>([])
+  const [channelError, setChannelError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [draft, setDraft] = useState<{ enabled: boolean; channelId: string } | null>(null)
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const adopt = (payload: BirthdayPayload) => {
+    setData(payload)
+    setDraft({ enabled: payload.settings.enabled, channelId: payload.settings.channelId || '' })
+  }
+
+  useEffect(() => {
+    let live = true
+    api.staffBirthdays()
+      .then((payload) => { if (live) adopt(payload) })
+      .catch((reason) => { if (live) setLoadError((reason as Error).message) })
+    api.staffChannels()
+      .then((payload) => {
+        if (!live) return
+        setChannels(payload.channels || [])
+        setChannelError(payload.error || '')
+      })
+      .catch((reason) => { if (live) setChannelError((reason as Error).message) })
+    return () => { live = false }
+  }, [])
+
+  const run = async (work: () => Promise<string>) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      setMessage({ text: await work() })
+    } catch (reason) {
+      setMessage({ text: (reason as Error).message, error: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (loadError) return <section className="panel settings-card"><p className="notice error">{loadError}</p></section>
+  if (!data || !draft) return <section className="panel settings-card"><p className="muted birthday-loading">Loading birthdays…</p></section>
+
+  const dirty = draft.enabled !== data.settings.enabled || draft.channelId !== (data.settings.channelId || '')
+
+  const saveSettings = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void run(async () => {
+      const saved = await api.staffSaveBirthdaySettings({ enabled: draft.enabled, channelId: draft.channelId || null })
+      adopt(saved)
+      if (!saved.settings.enabled) return 'Birthday wishes are off. Saved birthdays are kept.'
+      if (!saved.settings.channelId) return 'Saved. Pick a channel so Tazuna knows where to post.'
+      return `Saved. ${channelLabel(channels, saved.settings.channelId)} now has this month's birthday list, and wishes go there at midnight Japan time.`
+    })
+  }
+
+  const sendTest = () => void run(async () => {
+    await api.staffTestBirthdayWish()
+    return `Test wish posted in ${channelLabel(channels, data.settings.channelId)}. No coins were given.`
+  })
+
+  return <section className="panel settings-card">
+    <SettingsGroup
+      title="Birthday wishes"
+      hint={<>Members save a birthday in Discord with <code>/birthday set</code>, either the month only or the month and day. The year is never asked. A full date gets its own post and {data.coins.fullDate.toLocaleString()} GambaCoins on the day; month only members share one post and {data.coins.monthOnly.toLocaleString()} coins each on the 1st. Days count in Japan time (UTC+9). The gift is paid once a year per member.</>}
+    >
+      <form className="birthday-settings" onSubmit={saveSettings}>
+        <label className="switch-row">
+          <input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} />
+          <span>
+            <strong>Send birthday wishes in this server</strong>
+            <small>Turning this off stops the posts and gifts here. Saved birthdays are kept.</small>
+          </span>
+        </label>
+        <label>Birthday channel
+          <ChannelSelect
+            name="birthdayChannel"
+            channels={channels}
+            value={draft.channelId}
+            onChange={(value) => setDraft({ ...draft, channelId: value })}
+            fixed={[{ value: '', label: 'Pick a channel' }]}
+            disabled={!draft.enabled}
+          />
+          <small>Tazuna keeps this month's birthday list at the top and posts the wishes under it. On the 1st, last month's list and wishes are deleted. A channel only Tazuna posts in works best. Admins can also run <code>/setbirthdaychannel</code> in Discord.</small>
+        </label>
+        {channelError ? <p className="notice error">{channelError}</p> : null}
+        <div className="birthday-actions">
+          <button className="primary" disabled={busy || !dirty}>Save</button>
+          <button type="button" disabled={busy || dirty || !data.settings.channelId} onClick={sendTest} title={data.settings.channelId ? '' : 'Save a channel first'}>Send a test wish</button>
+          <span className="muted small">{data.members.length} member{data.members.length === 1 ? '' : 's'} saved a birthday. See them on Overview.</span>
+        </div>
+      </form>
+    </SettingsGroup>
+    {message ? <p className={`notice ${message.error ? 'error' : ''}`} role="status">{message.text}</p> : null}
+  </section>
+}
+
+/** Overview card: one month of birthdays at a time, with edit and clear for staff. */
+function BirthdaysCard() {
+  const [data, setData] = useState<BirthdayPayload | null>(null)
+  const [hidden, setHidden] = useState(false)
+  const [month, setMonth] = useState(jstMonth)
+  const [filter, setFilter] = useState('')
+  const [editing, setEditing] = useState<{ discordId: string; month: number; day: string } | null>(null)
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    api.staffBirthdays()
+      .then((payload) => { if (live) setData(payload) })
+      .catch(() => { if (live) setHidden(true) })
+    return () => { live = false }
+  }, [])
+
+  if (hidden || !data) return null
+
+  const run = async (work: () => Promise<string>) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      setMessage({ text: await work() })
+    } catch (reason) {
+      setMessage({ text: (reason as Error).message, error: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveMember = (member: BirthdayMember) => {
+    if (!editing) return
+    const day = editing.day.trim() ? Number(editing.day) : null
+    const next = { month: editing.month, day }
+    void run(async () => {
+      setData(await api.staffSaveMemberBirthday(member.discordId, next.month, next.day))
+      setEditing(null)
+      return `${member.displayName || member.discordId}'s birthday is now ${formatMemberBirthday(next)}.`
+    })
+  }
+
+  const clearMember = (member: BirthdayMember) => {
+    if (!confirm(`Clear ${member.displayName || member.discordId}'s birthday? They can register it again with /birthday set.`)) return
+    void run(async () => {
+      setData(await api.staffClearMemberBirthday(member.discordId))
+      return `Cleared. ${member.displayName || member.discordId} can register again with /birthday set.`
+    })
+  }
+
+  const query = filter.trim().toLowerCase()
+  const searching = query.length > 0
+  const counts = MONTHS.map((_, index) => data.members.filter((member) => member.month === index + 1).length)
+  const shown = searching
+    ? data.members.filter((member) => (member.displayName || '').toLowerCase().includes(query)
+      || member.discordId.includes(query)
+      || (member.oshi || '').toLowerCase().includes(query))
+    : data.members.filter((member) => member.month === month)
+  const today = jstMonth()
+
+  return <section className="panel birthdays-card">
+    <div className="section-heading">
+      <div><p className="eyebrow">Birthdays · {data.members.length} saved</p><h2>{searching ? 'Search results' : `${MONTHS[month - 1]} birthdays`}</h2></div>
+      <p>Members save their own with <code>/birthday set</code>. Only staff can change one after the first {data.fixWindowHours} hours.</p>
+    </div>
+    <div className="birthday-toolbar">
+      <div className="birthday-months" role="tablist" aria-label="Month">
+        {MONTHS.map((name, index) => (
+          <button
+            type="button"
+            key={name}
+            role="tab"
+            aria-selected={!searching && month === index + 1}
+            className={`${!searching && month === index + 1 ? 'active' : ''} ${today === index + 1 ? 'now' : ''}`}
+            onClick={() => { setMonth(index + 1); setFilter('') }}
+          >
+            {name.slice(0, 3)}{counts[index] ? <small>{counts[index]}</small> : null}
+          </button>
+        ))}
+      </div>
+      <input className="birthday-filter" type="search" placeholder="Find a member or oshi" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Find a member" />
+    </div>
+    {shown.length === 0 ? (
+      <p className="muted birthday-empty">{searching ? `Nobody matches “${filter}”.` : `No birthdays in ${MONTHS[month - 1]} yet.`}</p>
+    ) : (
+      <ul className="birthday-list">
+        {shown.map((member) => {
+          const isEditing = editing?.discordId === member.discordId
+          return <li key={member.discordId}>
+            <span className="birthday-date">
+              <strong>{member.day ? member.day : '–'}</strong>
+              <small>{MONTHS[member.month - 1]?.slice(0, 3)}</small>
+            </span>
+            <span className="staff-who">
+              <strong>{member.displayName || 'Unknown member'}{!member.showInList ? <em className="birthday-tag">hidden from list</em> : null}{member.giftThisYear ? <em className="birthday-tag gift">gift sent</em> : null}</strong>
+              <small className="id">{member.discordId}{member.oshi ? ` · oshi ${member.oshi}` : ''}{member.day ? '' : ' · month only'}</small>
+            </span>
+            {isEditing ? (
+              <span className="birthday-edit">
+                <select aria-label="Month" value={editing.month} onChange={(event) => setEditing({ ...editing, month: Number(event.target.value) })}>
+                  {MONTHS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
+                </select>
+                <input aria-label="Day" type="number" min={1} max={MONTH_DAYS[editing.month - 1]} placeholder="Day" value={editing.day} onChange={(event) => setEditing({ ...editing, day: event.target.value })} />
+                <button type="button" className="primary" disabled={busy} onClick={() => saveMember(member)}>Save</button>
+                <button type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
+              </span>
+            ) : (
+              <span className="birthday-row-actions">
+                <button type="button" className="link-button" disabled={busy} onClick={() => setEditing({ discordId: member.discordId, month: member.month, day: member.day ? String(member.day) : '' })}>Edit</button>
+                <button type="button" className="danger-link" disabled={busy} onClick={() => clearMember(member)}>Clear</button>
+              </span>
+            )}
+          </li>
+        })}
+      </ul>
+    )}
     {message ? <p className={`notice ${message.error ? 'error' : ''}`} role="status">{message.text}</p> : null}
   </section>
 }
@@ -2705,6 +2940,7 @@ function StaffPage() {
     {dataLoaded && tab === 'overview' && dashboard && (
       <>
         <ClubSummary clubs={byClubOrder(dashboard.clubs)} />
+        {premium ? <BirthdaysCard /> : null}
         <MemberTable
           clubs={byClubOrder(dashboard.clubs)}
           members={members}

@@ -57,6 +57,15 @@ export const api = {
   }>('/api/clubs'),
   staffChannels: () =>
     request<{ channels: import('./types').DiscordChannel[]; error?: string }>('/api/clubs/channels'),
+  staffBirthdays: () => request<import('./types').BirthdayPayload>('/api/birthdays'),
+  staffSaveBirthdaySettings: (settings: Partial<import('./types').BirthdaySettings>) =>
+    request<import('./types').BirthdayPayload>('/api/birthdays', { method: 'PUT', body: JSON.stringify({ settings }) }),
+  staffSaveMemberBirthday: (discordId: string, month: number, day: number | null) =>
+    request<import('./types').BirthdayPayload>('/api/birthdays', { method: 'PUT', body: JSON.stringify({ member: { discordId, month, day } }) }),
+  staffClearMemberBirthday: (discordId: string) =>
+    request<import('./types').BirthdayPayload>('/api/birthdays', { method: 'PUT', body: JSON.stringify({ member: { discordId, clear: true } }) }),
+  staffTestBirthdayWish: () =>
+    request<{ ok: true }>('/api/birthdays', { method: 'PUT', body: JSON.stringify({ test: true }) }),
   staffMemberProfile: (umaId: string) =>
     request<import('./types').TrainerMiniProfile>(`/api/clubs?profile=${encodeURIComponent(umaId)}`),
   staffUpdateClub: (circleId: string, body: unknown) =>
