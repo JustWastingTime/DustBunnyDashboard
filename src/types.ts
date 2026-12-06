@@ -237,6 +237,26 @@ export type TrainerMiniProfile = {
   }>
   clubDays: Array<{ circleId: string; circleName: string; days: number; firstSeenOn: string; lastSeenOn: string }>
   umaMoeUrl: string
+  badges?: TrainerBadges | null
+}
+
+export type TenureBadge = { id: string; months: number; label: string; short: string }
+
+export type ClubMedal = {
+  place: 1 | 2 | 3
+  medal: 'Gold' | 'Silver' | 'Bronze'
+  year: number
+  month: number
+  circleId: string
+  circleName: string
+  fans: number
+}
+
+export type TrainerBadges = {
+  tenure: TenureBadge[]
+  nextTenure: (TenureBadge & { monthsToGo: number }) | null
+  medals: ClubMedal[]
+  medalsPending: boolean
 }
 
 export type PublicData = {

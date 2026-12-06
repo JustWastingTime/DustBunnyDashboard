@@ -809,8 +809,84 @@ dt { color: var(--muted); font-size: .68rem; }dd { margin: 3px 0 0; font-weight:
   padding: 20px;
   box-shadow: 0 18px 40px rgba(44, 32, 38, 0.22);
 }
-.mini-profile-sub { margin: 16px 0 8px; font-size: .82rem; }
-.mini-profile-meta { margin: 12px 0; }
+.mini-profile-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+.mini-profile-head > div { min-width: 0; }
+.mini-profile-head h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; overflow-wrap: anywhere; }
+.mini-profile-head .muted { margin: 0; font-family: ui-monospace, Consolas, monospace; }
+.mini-profile-out {
+  display: inline-grid; place-items: center; flex: none;
+  width: 28px; height: 28px; border-radius: 8px;
+  color: var(--accent-dark); background: var(--accent-soft);
+}
+.mini-profile-out:hover { color: #fff; background: var(--accent-dark); }
+.mini-profile-close {
+  display: grid; place-items: center; flex: none;
+  width: 34px; height: 34px; padding: 0; border-radius: 50%;
+  color: var(--muted);
+}
+.mini-profile-close:hover { color: var(--ink); background: var(--surface-2); }
+.mini-profile-sub { margin: 18px 0 8px; font-size: .82rem; }
+.mini-profile-meta {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  margin: 14px 0 0;
+}
+.mini-profile-meta > div { min-width: 0; padding: 9px 11px; border-radius: 10px; background: var(--surface-2); }
+.mini-profile-meta dt {
+  margin: 0 0 3px; color: var(--muted);
+  font-size: .64rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+}
+.mini-profile-meta dd {
+  margin: 0; color: var(--ink); font-size: .9rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mini-profile-meta dd.mono { font-family: ui-monospace, Consolas, monospace; font-size: .78rem; line-height: 1.5; }
+
+/* Badges: tenure seals in the site accent, medals in fixed metal colors that read on every theme. */
+.tenure-badges { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; }
+.tenure-badge { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 58px; }
+.tenure-badge-seal {
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
+  color: #fff; font-weight: 900; font-size: .9rem; letter-spacing: -.02em;
+  background: radial-gradient(circle at 35% 30%, var(--accent), var(--accent-dark));
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .35), 0 2px 6px rgba(44, 32, 38, .18);
+}
+.tenure-badge-label { color: var(--ink); font-size: .66rem; font-weight: 700; text-align: center; line-height: 1.15; }
+.tenure-badge.locked .tenure-badge-seal {
+  color: var(--muted); background: transparent; box-shadow: none; border: 2px dashed var(--line);
+}
+.tenure-badge.locked .tenure-badge-label { color: var(--muted); }
+.medal-tally { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 8px; }
+.medal-count {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink); font-size: .78rem; text-transform: capitalize;
+}
+.medal-count.none { opacity: .55; }
+.medal-coin {
+  display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%;
+  font-size: .72rem; font-weight: 900; color: #fff;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .45);
+}
+.gold .medal-coin { background: radial-gradient(circle at 35% 30%, #f7d774, #c08a12); color: #5a3d00; }
+.silver .medal-coin { background: radial-gradient(circle at 35% 30%, #eef1f4, #98a3ad); color: #36414b; }
+.bronze .medal-coin { background: radial-gradient(circle at 35% 30%, #e9a774, #9c5a26); color: #fff; }
+.medal-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin: 0; padding: 0; }
+.medal-list li { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 10px; background: var(--surface-2); }
+.medal-list .medal-coin { width: 30px; height: 30px; font-size: .85rem; }
+.medal-what { display: flex; flex-direction: column; min-width: 0; }
+.medal-what strong { color: var(--ink); font-size: .8rem; }
+.medal-what span { color: var(--muted); font-size: .7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-profile > .plan-move { color: #8a4b16; }
+.mini-profile > .plan-kick { color: #8d3030; }
+.medal-more { margin-top: 6px; padding: 4px 10px; border-radius: 999px; font-size: .74rem; color: var(--accent-dark); }
+.medal-empty { margin: 4px 0 0; color: var(--muted); font-size: .75rem; }
+@media (max-width: 520px) {
+  .mini-profile { padding: 18px 16px; }
+  .tenure-badges { gap: 6px; }
+  .tenure-badge { width: 50px; }
+  .tenure-badge-seal { width: 40px; height: 40px; font-size: .8rem; }
+  .mini-profile-meta { grid-template-columns: 1fr 1fr; }
+  .mini-profile-meta > div:last-child { grid-column: 1 / -1; }
+}
 .mini-profile-stints {
   list-style: none;
   margin: 0;
