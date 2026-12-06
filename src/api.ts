@@ -65,7 +65,7 @@ export const api = {
   staffClearMemberBirthday: (discordId: string) =>
     request<import('./types').BirthdayPayload>('/api/birthdays', { method: 'PUT', body: JSON.stringify({ member: { discordId, clear: true } }) }),
   staffTestBirthdayWish: () =>
-    request<{ ok: true }>('/api/birthdays', { method: 'PUT', body: JSON.stringify({ test: true }) }),
+    request<{ ok: true; asPersona?: boolean; hasOshi?: boolean }>('/api/birthdays', { method: 'PUT', body: JSON.stringify({ test: true }) }),
   staffMemberProfile: (umaId: string) =>
     request<import('./types').TrainerMiniProfile>(`/api/clubs?profile=${encodeURIComponent(umaId)}`),
   staffUpdateClub: (circleId: string, body: unknown) =>

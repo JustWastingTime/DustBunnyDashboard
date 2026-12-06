@@ -1811,8 +1811,13 @@ function BirthdaySetupPanel() {
   }
 
   const sendTest = () => void run(async () => {
-    await api.staffTestBirthdayWish()
-    return `Test wish posted in ${channelLabel(channels, data.settings.channelId)}. No coins were given.`
+    const result = await api.staffTestBirthdayWish()
+    const where = channelLabel(channels, data.settings.channelId)
+    if (result.hasOshi && result.asPersona === false) {
+      return `Test wish posted in ${where} by Tazuna. Your oshi couldn't post it as itself because Tazuna doesn't have Manage Webhooks in that channel. No coins were given.`
+    }
+    if (result.asPersona) return `Test wish posted in ${where} by your oshi. No coins were given.`
+    return `Test wish posted in ${where}. No coins were given.`
   })
 
   return <section className="panel settings-card">
@@ -1837,7 +1842,7 @@ function BirthdaySetupPanel() {
             fixed={[{ value: '', label: 'Pick a channel' }]}
             disabled={!draft.enabled}
           />
-          <small>Tazuna keeps this month's birthday list at the top and posts the wishes under it. On the 1st, last month's list and wishes are deleted. A channel only Tazuna posts in works best. Admins can also run <code>/setbirthdaychannel</code> in Discord.</small>
+          <small>Tazuna keeps this month's birthday list at the top and posts the wishes under it. On the 1st, last month's list and wishes are deleted. A channel only Tazuna posts in works best. Give Tazuna <strong>Manage Webhooks</strong> there so each member's oshi uma posts their wish under its own name and portrait; without it, Tazuna posts them. Admins can also run <code>/setbirthdaychannel</code> in Discord.</small>
         </label>
         {channelError ? <p className="notice error">{channelError}</p> : null}
         <div className="birthday-actions">
