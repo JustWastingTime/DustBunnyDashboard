@@ -1818,7 +1818,7 @@ function BirthdaySetupPanel() {
   return <section className="panel settings-card">
     <SettingsGroup
       title="Birthday wishes"
-      hint={<>Members save a birthday in Discord with <code>/birthday set</code>, either the month only or the month and day. The year is never asked. A full date gets its own post and {data.coins.fullDate.toLocaleString()} GambaCoins on the day; month only members share one post and {data.coins.monthOnly.toLocaleString()} coins each on the 1st. Days count in Japan time (UTC+9). The gift is paid once a year per member.</>}
+      hint={<>Members save a birthday in Discord with <code>/birthday set</code>, either the month only or the month and day. The year is never asked. A full date gets its own post and {data.coins.fullDate.toLocaleString()} GambaCoins on the day; month only members get their own post and {data.coins.monthOnly.toLocaleString()} coins on the 1st. Days count in Japan time (UTC+9). The gift is paid once a year per member.</>}
     >
       <form className="birthday-settings" onSubmit={saveSettings}>
         <label className="switch-row">
