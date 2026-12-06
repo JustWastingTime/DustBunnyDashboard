@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { site } from './site'
-import type { ClubMedal, TrainerBadges, TrainerMiniProfile } from './types'
+import type { TrainerMiniProfile } from './types'
+import { TrainerPatches } from './TrainerPatches'
 
 const monthLabel = (year: number, month: number) =>
   new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' })
-
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 
 function formatYm(value: string | null | undefined) {
   if (!value) return '—'
@@ -25,64 +24,6 @@ function ExternalIcon() {
   return <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
     <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
   </svg>
-}
-
-const MEDAL_ORDER: Array<ClubMedal['place']> = [1, 2, 3]
-const MEDAL_KEY = { 1: 'gold', 2: 'silver', 3: 'bronze' } as const
-
-const MEDALS_SHOWN = 6
-
-function Badges({ badges }: { badges: TrainerBadges }) {
-  const [showAll, setShowAll] = useState(false)
-  const shown = showAll ? badges.medals : badges.medals.slice(0, MEDALS_SHOWN)
-  const counts = MEDAL_ORDER.map((place) => ({ place, count: badges.medals.filter((m) => m.place === place).length }))
-  return <div className="mini-profile-badges">
-    <h3 className="mini-profile-sub">Badges</h3>
-    <ul className="tenure-badges" aria-label="Tenure badges">
-      {badges.tenure.map((badge) => (
-        <li key={badge.id} className="tenure-badge" title={`${badge.label} in the network`}>
-          <span className="tenure-badge-seal">{badge.short}</span>
-          <span className="tenure-badge-label">{badge.label}</span>
-        </li>
-      ))}
-      {badges.nextTenure ? (
-        <li className="tenure-badge locked" title={`${badges.nextTenure.label}: ${badges.nextTenure.monthsToGo} more month${badges.nextTenure.monthsToGo === 1 ? '' : 's'}`}>
-          <span className="tenure-badge-seal">{badges.nextTenure.short}</span>
-          <span className="tenure-badge-label">in {badges.nextTenure.monthsToGo} mo</span>
-        </li>
-      ) : null}
-    </ul>
-
-    <div className="medal-tally" aria-label="Club medals">
-      {counts.map(({ place, count }) => (
-        <span key={place} className={`medal-count ${MEDAL_KEY[place]}${count ? '' : ' none'}`}>
-          <span className="medal-coin" aria-hidden="true">{place}</span>
-          <span><strong>{count}</strong> {MEDAL_KEY[place]}</span>
-        </span>
-      ))}
-    </div>
-    {badges.medals.length ? (
-      <ul className="medal-list">
-        {shown.map((medal) => (
-          <li key={`${medal.circleId}-${medal.year}-${medal.month}`} className={MEDAL_KEY[medal.place]}>
-            <span className="medal-coin" aria-hidden="true">{medal.place}</span>
-            <span className="medal-what">
-              <strong>{medal.medal} · {monthLabel(medal.year, medal.month)}</strong>
-              <span>{medal.circleName} · {compact.format(medal.fans)} fans</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    ) : (
-      <p className="medal-empty">No club medals yet. The top 3 fan earners in a club each month get gold, silver and bronze.</p>
-    )}
-    {badges.medals.length > MEDALS_SHOWN ? (
-      <button type="button" className="medal-more" onClick={() => setShowAll((value) => !value)}>
-        {showAll ? 'Show fewer' : `Show all ${badges.medals.length} medals`}
-      </button>
-    ) : null}
-    {badges.medalsPending ? <p className="medal-empty">Still checking older months on uma.moe. Reopen in a minute for the rest.</p> : null}
-  </div>
 }
 
 export function MemberProfileModal({
@@ -154,7 +95,7 @@ export function MemberProfileModal({
             <div><dt>Since</dt><dd>{formatYm(profile.firstNetworkMonth)}</dd></div>
             <div><dt>Discord</dt><dd className="mono">{profile.discordId || '—'}</dd></div>
           </dl>
-          {profile.badges ? <Badges badges={profile.badges} /> : null}
+          {profile.badges ? <TrainerPatches badges={profile.badges} /> : null}
           {stints.length ? (
             <div>
               <h3 className="mini-profile-sub">Club history</h3>

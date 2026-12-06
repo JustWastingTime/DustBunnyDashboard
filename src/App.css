@@ -841,49 +841,54 @@ dt { color: var(--muted); font-size: .68rem; }dd { margin: 3px 0 0; font-weight:
 }
 .mini-profile-meta dd.mono { font-family: ui-monospace, Consolas, monospace; font-size: .78rem; line-height: 1.5; }
 
-/* Badges: tenure seals in the site accent, medals in fixed metal colors that read on every theme. */
-.tenure-badges { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; }
-.tenure-badge { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 58px; }
-.tenure-badge-seal {
-  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
-  color: #fff; font-weight: 900; font-size: .9rem; letter-spacing: -.02em;
-  background: radial-gradient(circle at 35% 30%, var(--accent), var(--accent-dark));
-  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .35), 0 2px 6px rgba(44, 32, 38, .18);
-}
-.tenure-badge-label { color: var(--ink); font-size: .66rem; font-weight: 700; text-align: center; line-height: 1.15; }
-.tenure-badge.locked .tenure-badge-seal {
-  color: var(--muted); background: transparent; box-shadow: none; border: 2px dashed var(--line);
-}
-.tenure-badge.locked .tenure-badge-label { color: var(--muted); }
-.medal-tally { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 8px; }
-.medal-count {
-  display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border-radius: 999px;
-  background: var(--surface-2); color: var(--ink); font-size: .78rem; text-transform: capitalize;
-}
-.medal-count.none { opacity: .55; }
-.medal-coin {
-  display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%;
-  font-size: .72rem; font-weight: 900; color: #fff;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .45);
-}
-.gold .medal-coin { background: radial-gradient(circle at 35% 30%, #f7d774, #c08a12); color: #5a3d00; }
-.silver .medal-coin { background: radial-gradient(circle at 35% 30%, #eef1f4, #98a3ad); color: #36414b; }
-.bronze .medal-coin { background: radial-gradient(circle at 35% 30%, #e9a774, #9c5a26); color: #fff; }
-.medal-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin: 0; padding: 0; }
-.medal-list li { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 10px; background: var(--surface-2); }
-.medal-list .medal-coin { width: 30px; height: 30px; font-size: .85rem; }
-.medal-what { display: flex; flex-direction: column; min-width: 0; }
-.medal-what strong { color: var(--ink); font-size: .8rem; }
-.medal-what span { color: var(--muted); font-size: .7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The status pill keeps its own colours (.panel > p would grey it). */
 .mini-profile > .plan-move { color: #8a4b16; }
 .mini-profile > .plan-kick { color: #8d3030; }
-.medal-more { margin-top: 6px; padding: 4px 10px; border-radius: 999px; font-size: .74rem; color: var(--accent-dark); }
-.medal-empty { margin: 4px 0 0; color: var(--muted); font-size: .75rem; }
+
+/* Badges: sewn-on patches on a felt sash. Patch colours are fixed so they read on every theme. */
+.patch-sash {
+  list-style: none; display: flex; flex-wrap: wrap; gap: 6px 4px; margin: 0; padding: 14px 12px 10px;
+  border-radius: 14px; background: var(--surface-2);
+  outline: 1.5px dashed var(--line); outline-offset: -6px;
+}
+.patch-slot { position: relative; }
+.patch {
+  position: relative; display: block; padding: 0; border: 0; border-radius: 50%; background: transparent;
+  transform: rotate(var(--tilt, 0deg)); transition: transform .18s ease, filter .18s ease;
+  filter: drop-shadow(0 2px 1.5px rgba(44, 32, 38, .22));
+}
+.patch:hover, .patch:focus-visible, .patch.open { transform: rotate(0deg) scale(1.12); border-color: transparent; z-index: 2; }
+.patch:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
+.patch-art { display: block; font-family: "Nunito", ui-rounded, sans-serif; }
+.patch-art.locked { opacity: .75; }
+.patch-count {
+  position: absolute; right: -2px; top: -2px; min-width: 22px; height: 22px; padding: 0 5px;
+  display: grid; place-items: center; border-radius: 999px; border: 2px solid #fff;
+  color: #fff; font-size: .68rem; font-weight: 900; line-height: 1;
+}
+.patch-count.gold { background: #bf8c12; }
+.patch-count.silver { background: #808d99; }
+.patch-count.bronze { background: #a5612f; }
+.patch-tip {
+  position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 5;
+  display: flex; flex-direction: column; gap: 2px; width: max-content; max-width: 220px;
+  padding: 8px 10px; border-radius: 10px; background: #3a2a32; color: #fff;
+  font-size: .72rem; line-height: 1.35; text-align: left;
+  box-shadow: 0 6px 16px rgba(44, 32, 38, .25);
+  opacity: 0; pointer-events: none; transform: translate(calc(-50% + var(--tip-shift, 0px)), 4px); transition: opacity .15s ease, transform .15s ease;
+}
+.patch-tip::after {
+  content: ""; position: absolute; left: calc(50% - var(--tip-shift, 0px)); top: 100%; margin-left: -6px;
+  border: 6px solid transparent; border-top-color: #3a2a32;
+}
+.patch-tip strong { font-size: .8rem; }
+.patch-tip span { color: rgba(255, 255, 255, .82); }
+.patch-tip-list { display: flex; flex-direction: column; margin-top: 3px; }
+.patch-slot:hover .patch-tip, .patch:focus-visible + .patch-tip, .patch.open + .patch-tip { opacity: 1; transform: translate(calc(-50% + var(--tip-shift, 0px)), 0); }
+.medal-empty { margin: 6px 0 0; color: var(--muted); font-size: .75rem; }
 @media (max-width: 520px) {
   .mini-profile { padding: 18px 16px; }
-  .tenure-badges { gap: 6px; }
-  .tenure-badge { width: 50px; }
-  .tenure-badge-seal { width: 40px; height: 40px; font-size: .8rem; }
+  .patch-art { width: 56px; height: 56px; }
   .mini-profile-meta { grid-template-columns: 1fr 1fr; }
   .mini-profile-meta > div:last-child { grid-column: 1 / -1; }
 }
@@ -1119,3 +1124,6 @@ dt { color: var(--muted); font-size: .68rem; }dd { margin: 3px 0 0; font-weight:
   color: var(--accent);
 }
 .staff-loading p { margin: 0.2rem 0 0; }
+html[data-theme="night"] .patch-tip { background: #fff4f7; color: #3a2a32; }
+html[data-theme="night"] .patch-tip span { color: #6e5a63; }
+html[data-theme="night"] .patch-tip::after { border-top-color: #fff4f7; }
