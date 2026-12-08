@@ -61,6 +61,7 @@ export function QuizLibrary({ access, selected, navigate }: Props) {
         <h1>Quizzes</h1>
       </div>
       <div className="admin-row">
+        {owner && <a className="quiz-button" href="/admin/quizzes/pictures" onClick={(event) => { event.preventDefault(); navigate('/admin/quizzes/pictures') }}>Pictures</a>}
         <a className="quiz-button" href="/admin/quizzes/coverage" onClick={(event) => { event.preventDefault(); navigate('/admin/quizzes/coverage') }}>Coverage &amp; generator</a>
         {current && summary?.canSubmit && <a className="quiz-button primary" href={`/admin/quizzes/edit?key=${current}&q=new`} onClick={(event) => { event.preventDefault(); navigate(`/admin/quizzes/edit?key=${current}&q=new`) }}>New question</a>}
       </div>

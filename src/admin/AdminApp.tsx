@@ -14,6 +14,7 @@ import { VisualizerTool } from './tools/VisualizerTool'
 import { QuizLibrary } from './quiz/QuizLibrary'
 import { QuizEditor } from './quiz/QuizEditor'
 import { QuizCoverage } from './quiz/QuizCoverage'
+import { QuizPictures } from './quiz/QuizPictures'
 import { QuizAccessPage } from './quiz/QuizAccess'
 import { QuizTest } from './quiz/QuizTest'
 import { sectionMeta } from '../pageMeta'
@@ -94,6 +95,7 @@ export function AdminApp({ path, navigate }: { path: string; navigate: (to: stri
     else if (name.startsWith('/admin/quiz-access')) body = <QuizAccessPage access={quiz} />
     else if (name.startsWith('/admin/quizzes/edit')) body = <QuizEditor access={quiz} categoryId={key} question={params.get('q') || 'new'} submissionId={params.get('sub') || ''} navigate={go} />
     else if (name.startsWith('/admin/quizzes/coverage')) body = <QuizCoverage navigate={go} />
+    else if (name.startsWith('/admin/quizzes/pictures')) body = quiz.role === 'owner' ? <QuizPictures navigate={go} /> : <p>Only the bot owner can move quiz pictures.</p>
     else if (name.startsWith('/admin/quizzes/test') || name.startsWith('/admin/quizzes/reviews')) body = <QuizTest access={quiz} navigate={go} />
     else body = <QuizLibrary access={quiz} selected={key} navigate={go} />
   }
