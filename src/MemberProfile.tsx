@@ -14,6 +14,19 @@ function formatYm(value: string | null | undefined) {
   return monthLabel(year, month)
 }
 
+function formatDay(value: string | null | undefined) {
+  if (!value) return ''
+  const [year, month, day] = value.split('-').map(Number)
+  if (!year || !month || !day) return value
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+}
+
+function pastNameRange(from: string | null, until: string | null) {
+  if (from && until) return from === until ? formatDay(until) : `${formatDay(from)} – ${formatDay(until)}`
+  if (until) return `until ${formatDay(until)}`
+  return from ? `from ${formatDay(from)}` : ''
+}
+
 function CloseIcon() {
   return <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
     <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
@@ -53,6 +66,7 @@ export function MemberProfileModal({
   }, [onClose])
 
   const stints = profile?.stints || []
+  const pastNames = profile?.pastNames || []
   const months = profile?.networkMonths
   const tenure = months == null
     ? '—'
@@ -95,6 +109,19 @@ export function MemberProfileModal({
             <div><dt>Since</dt><dd>{formatYm(profile.firstNetworkMonth)}</dd></div>
             <div><dt>Discord</dt><dd className="mono">{profile.discordId || '—'}</dd></div>
           </dl>
+          {pastNames.length ? (
+            <div>
+              <h3 className="mini-profile-sub">Past names</h3>
+              <ul className="mini-profile-stints mini-profile-names">
+                {pastNames.map((past, index) => (
+                  <li key={`${past.ign}-${index}`}>
+                    <strong>{past.ign}</strong>
+                    <span>{pastNameRange(past.from, past.until)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {profile.badges ? <TrainerPatches badges={profile.badges} /> : null}
           {stints.length ? (
             <div>

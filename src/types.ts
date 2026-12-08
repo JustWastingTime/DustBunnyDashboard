@@ -207,7 +207,11 @@ export type MemberDirectoryRow = {
   historyIncomplete?: boolean
   status: 'current' | 'former'
   discordId: string | null
+  pastNames?: PastName[]
 }
+
+/** A name the trainer used before, with the JST days it was seen (newest first in lists). */
+export type PastName = { ign: string; from: string | null; until: string | null }
 
 export type TrainerMiniProfile = {
   umaId: string
@@ -226,6 +230,7 @@ export type TrainerMiniProfile = {
   lastNetworkMonth?: string | null
   historyIncomplete?: boolean
   historyNote?: string
+  pastNames?: PastName[]
   stints: Array<{
     circleId: string
     circleName: string

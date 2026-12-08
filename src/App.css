@@ -909,6 +909,9 @@ dt { color: var(--muted); font-size: .68rem; }dd { margin: 3px 0 0; font-weight:
   background: var(--surface-2);
 }
 .mini-profile-stints span { color: var(--muted); font-size: .72rem; }
+.mini-profile-names li { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 12px; }
+.mini-profile-names strong { overflow-wrap: anywhere; }
+.id.past-name { font-family: inherit; font-size: .7rem; margin-top: 1px; overflow-wrap: anywhere; }
 
 .theme-grid {
   display: grid;

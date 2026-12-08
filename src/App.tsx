@@ -378,6 +378,7 @@ function MemberTable({
       return { ...member, band: assessed.band, reason: assessed.reason, former: false }
     })
   const liveIds = new Set(live.map((member) => member.umaId))
+  const pastNamesById = new Map(directory.map((row) => [row.umaId, row.pastNames || []]))
   const alumni: Member[] = directory
     .filter((row) => row.status === 'former' && !liveIds.has(row.umaId))
     .map((row) => ({
@@ -407,7 +408,11 @@ function MemberTable({
   const filtered = [...members]
     .filter((member) => clubFilter === 'all' || member.circleId === clubFilter)
     .filter((member) => bandFilter === 'all' || member.band === bandFilter)
-    .filter((member) => member.ign.toLowerCase().includes(query.toLowerCase()) || member.umaId.includes(query) || (member.discordId || '').includes(query))
+    .filter((member) => {
+      const q = query.toLowerCase()
+      return member.ign.toLowerCase().includes(q) || member.umaId.includes(query) || (member.discordId || '').includes(query)
+        || (pastNamesById.get(member.umaId) || []).some((past) => past.ign.toLowerCase().includes(q))
+    })
     .sort((a, b) => b[sort] - a[sort])
   const bandCounts = members.reduce<Record<string, number>>((counts, member) => {
     if (clubFilter !== 'all' && member.circleId !== clubFilter) return counts
@@ -433,7 +438,7 @@ function MemberTable({
             <option value="all">Current + former</option>
           </select>
         ) : null}
-        <input aria-label="Search members" placeholder="Search IGN or Uma ID" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <input aria-label="Search members" placeholder="Search IGN, old name or Uma ID" value={query} onChange={(event) => setQuery(event.target.value)} />
         <select aria-label="Filter by club" value={clubFilter} onChange={(event) => {
           const nextClub = event.target.value
           setClubFilter(nextClub)
@@ -485,6 +490,9 @@ function MemberTable({
                   ) : member.ign}
                 </strong>
                 {member.former ? <small className="id">Former</small> : null}
+                {pastNamesById.get(member.umaId)?.length ? (
+                  <small className="id past-name">was {pastNamesById.get(member.umaId)![0].ign}</small>
+                ) : null}
                 <BandBadge band={member.band} reason={member.reason} compact />
               </div>
               <span className="member-card-club">{clubById.get(member.circleId || '')?.name || '—'}</span>
@@ -525,6 +533,11 @@ function MemberTable({
                   ) : member.ign}
                 </strong>
                 <small className="id">{member.umaId}{member.former ? ' · former' : ''}</small>
+                {tracked?.pastNames?.length ? (
+                  <small className="id past-name" title={`Past names: ${tracked.pastNames.map((past) => past.ign).join(', ')}`}>
+                    was {tracked.pastNames[0].ign}{tracked.pastNames.length > 1 ? ` +${tracked.pastNames.length - 1}` : ''}
+                  </small>
+                ) : null}
               </td>
               <td>{clubById.get(member.circleId || '')?.name || '—'}</td>
               {onSaveDiscord ? (
