@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AdminError, adminApi } from './api'
 import { CharacterFields, CharacterStats, UmaTypeField } from './CharacterFields'
-import { Area, Choice, Collapsible, DiffPreview, SaveBar, Text, useLoadedEntry } from './entryForm'
+import { Area, Choice, Collapsible, LinesArea, DiffPreview, SaveBar, Text, useLoadedEntry } from './entryForm'
 import { hintOf, plural } from './lib/summary'
 import { UMA_RARITIES } from './icons'
 import { RecordPortrait } from './RecordPortrait'
@@ -71,7 +71,7 @@ export function CharacterEditor({ entryKey, creating, owner, navigate }: {
         <CharacterFields draft={draft} owner={owner} onChange={loaded.setEntry} />
         <Collapsible title="Aliases, review & secrets" hint={extrasHint(draft)}>
           <div className="field-pair">
-            <Area label="Aliases (one per line)" value={aliasesText(draft.aliases)} disabled={!owner} onChange={(value) => set({ aliases: value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
+            <LinesArea label="Aliases (one per line)" values={draft.aliases} disabled={!owner} onChange={(aliases) => set({ aliases })} />
             <Area label="Review" value={String(draft.review || '')} disabled={!owner} onChange={(review) => set({ review })} />
           </div>
           <Area label="Secrets JSON" className="code-area" value={JSON.stringify(draft.secrets ?? [], null, 2)} disabled={!owner} onChange={(value) => { try { set({ secrets: JSON.parse(value) }) } catch { /* typing */ } }} />
@@ -116,10 +116,6 @@ function extrasHint(draft: Record<string, unknown>) {
   const aliases = Array.isArray(draft.aliases) ? draft.aliases.length : 0
   const secrets = Array.isArray(draft.secrets) ? draft.secrets.length : 0
   return hintOf([plural(aliases, 'alias', 'aliases'), String(draft.review || '').trim() && 'review', plural(secrets, 'secret')])
-}
-
-function aliasesText(value: unknown) {
-  return Array.isArray(value) ? value.map((item) => String(item)).join('\n') : ''
 }
 
 function cleanList(value: unknown) {

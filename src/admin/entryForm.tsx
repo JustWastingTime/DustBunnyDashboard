@@ -112,6 +112,32 @@ export function Area({ label, value, onChange, disabled, className }: { label: s
   return <Field label={label} className={className}><textarea value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} /></Field>
 }
 
+/**
+ * A textarea for a list with one item per line. It keeps the raw text while you type, so Enter
+ * can start a new (still empty) line and a trailing space survives; the list it reports is
+ * trimmed and has blank lines dropped. Text from outside (a reload) replaces it only when the
+ * list actually differs.
+ */
+export function LinesArea({ label, values, onChange, disabled, className }: { label: string; values: unknown; onChange: (values: string[]) => void; disabled?: boolean; className?: string }) {
+  return <Field label={label} className={className}><LinesTextarea values={values} disabled={disabled} onChange={onChange} /></Field>
+}
+
+export function LinesTextarea({ values, onChange, disabled }: { values: unknown; onChange: (values: string[]) => void; disabled?: boolean }) {
+  const outside = lines(values)
+  const [text, setText] = useState(outside)
+  const [seen, setSeen] = useState(outside)
+  // Adopt a new outside value (reload, reset) only when it is not just our own edit coming back.
+  if (outside !== seen) {
+    setSeen(outside)
+    if (splitLines(text).join('\n') !== outside) setText(outside)
+  }
+  return <textarea value={text} disabled={disabled} onChange={(event) => {
+    const next = event.target.value
+    setText(next)
+    onChange(splitLines(next))
+  }} />
+}
+
 /** A card that folds away fields people rarely edit; the hint says what is inside while closed. */
 export function Collapsible({ title, hint, defaultOpen, children }: { title: string; hint?: string; defaultOpen?: boolean; children: ReactNode }) {
   return <details className="admin-section collapsible" open={defaultOpen}>
