@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { quizApi, errorText, type CategoryFile, type CategorySummary, type QuizAccess, type RawQuestion, type Submission } from './api'
+import { quizApi, errorText, uploadPicture, type CategoryFile, type CategorySummary, type QuizAccess, type RawQuestion, type Submission } from './api'
 import {
   DIFFICULTIES, DIFFICULTY_LABEL, IMPORT_KEY, blankEntry, checkQuestion, entryFromRaw, entryToRaw, fillPrompt, isImageUrl, isToken, isUrl,
   newQuestion, parsePastedRows, previewOptions, questionFromRaw, questionToRaw, usesSlot,
@@ -358,7 +358,10 @@ export function QuizEditor({ access, categoryId, question: questionParam, submis
                 {q.shape === 'template' && <>
                   <span className="muted quiz-n">{i + 1}</span>
                   <span className="quiz-subject">
-                    {isImageUrl(e.subject) && <img src={e.subject} alt="" loading="lazy" />}
+                    {(isImageUrl(e.subject) || (canEdit && !e.raw && (!e.subject || q.entries.some((x) => isImageUrl(x.subject))))) && <span className="quiz-thumb">
+                      {isImageUrl(e.subject) && <img key={e.subject} src={e.subject} alt="" loading="lazy" onError={(event) => { event.currentTarget.classList.add('broken'); event.currentTarget.title = 'This picture does not load. Upload it again.' }} />}
+                      {canEdit && !e.raw && <PictureUpload empty={!isImageUrl(e.subject)} label={`Upload picture for entry ${i + 1}`} onUploaded={(url, name) => { setEntry(i, { subject: url }); setError(''); setNotice(`Uploaded ${name} to Tazuna’s server. Publish to keep it.`) }} onError={(message) => { setNotice(''); setError(message) }} />}
+                    </span>}
                     <input aria-label={`Subject ${i + 1}`} value={e.subject} disabled={!canEdit || Boolean(e.raw)} onChange={(event) => setEntry(i, { subject: event.target.value })} />
                   </span>
                 </>}
@@ -519,4 +522,32 @@ function PoolEditor({ value, onCancel, onSaved }: { value: { name: string; text:
       <button type="button" onClick={onCancel}>Cancel</button>
     </div>
   </div>
+}
+
+/** Upload a picture to Tazuna's server and hand back its link. */
+function PictureUpload({ label, empty, onUploaded, onError }: { label: string; empty: boolean; onUploaded: (url: string, name: string) => void; onError: (message: string) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  return <>
+    <button type="button" className={`quiz-upload${empty ? ' empty' : ''}${busy ? ' busy' : ''}`} aria-label={label} title={empty ? 'Upload a picture to Tazuna’s server' : 'Replace with a picture uploaded to Tazuna’s server'} disabled={busy}
+      onClick={(event) => { event.stopPropagation(); input.current?.click() }}>
+      {busy
+        ? <span className="quiz-upload-spin" aria-hidden="true" />
+        : <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+    </button>
+    <input ref={input} type="file" accept="image/gif,image/png,image/jpeg,image/webp" hidden onChange={async (event) => {
+      const file = event.target.files?.[0]
+      event.target.value = ''
+      if (!file) return
+      setBusy(true)
+      try {
+        const { url } = await uploadPicture(file)
+        onUploaded(url, file.name)
+      } catch (reason) {
+        onError(errorText(reason))
+      } finally {
+        setBusy(false)
+      }
+    }} />
+  </>
 }

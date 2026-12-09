@@ -1,4 +1,4 @@
-import { adminFetch } from '../api'
+import { AdminError, adminFetch } from '../api'
 
 export type QuizRole = 'owner' | 'reviewer' | 'editor'
 export type QuizAccess = { role: QuizRole; categories: string[]; canPublish: boolean }
@@ -74,6 +74,44 @@ export type QuizEditor = {
 
 export type SaveCategoryResult = { summary: ChangeSummary; commitSha: string; blobSha: string | null }
 
+export type RescueUse = { categoryId: string; categoryName: string; questionIndex: number; prompt: string; entryIndex: number; answer: string }
+export type RescueResult = {
+  found: number
+  working: Array<{ url: string; newUrl: string; uses: RescueUse[] }>
+  broken: Array<{ url: string; reason: string; uses: RescueUse[] }>
+  moved: Array<{ categoryId: string; changed: number }>
+  failed: Array<{ categoryId: string; error: string }>
+}
+export type RescueJob = {
+  state: 'idle' | 'running' | 'done' | 'failed'
+  apply?: boolean
+  startedAt?: string
+  finishedAt?: string | null
+  done?: number
+  total?: number
+  result?: RescueResult | null
+  error?: string | null
+  by?: string
+}
+
+/** Pictures bigger than this are refused by the server (nginx allows 8 MB). */
+export const MAX_PICTURE_BYTES = 8 * 1024 * 1024
+
+/** Send a picture to Tazuna's server; returns the link to use in an entry. */
+export async function uploadPicture(file: File): Promise<{ url: string; file: string; bytes: number }> {
+  if (file.size > MAX_PICTURE_BYTES) throw new Error(`${file.name} is over 8 MB. Shrink it (ezgif.com/optimize works) and try again.`)
+  if (!/^image\/(gif|png|jpeg|webp)$/.test(file.type)) throw new Error(`${file.name} is not a GIF, PNG, JPEG, or WebP picture.`)
+  const response = await fetch(`/api/admin/quiz/media?name=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': file.type, 'X-Tazuna-Admin': '1' },
+    body: file,
+  })
+  const body = await response.json().catch(() => null) as { error?: string; url?: string; file?: string; bytes?: number } | null
+  if (!response.ok || !body?.url) throw new AdminError(response.status, body?.error || response.statusText || 'Upload failed')
+  return body as { url: string; file: string; bytes: number }
+}
+
 const json = (body: unknown) => ({ body: JSON.stringify(body) })
 
 export const quizApi = {
@@ -102,6 +140,8 @@ export const quizApi = {
   removeSubmission: (id: string) => adminFetch<{ ok: true }>(`/api/admin/quiz/test/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   approve: (id: string, body: { target: string; mode: 'new' | 'merge' | 'replace'; questionIndex?: number; keep?: boolean }) =>
     adminFetch<{ categoryId: string; questionIndex: number }>(`/api/admin/quiz/test/${encodeURIComponent(id)}/approve`, { method: 'POST', ...json(body) }),
+  rescueStatus: () => adminFetch<RescueJob>('/api/admin/quiz/media/rescue'),
+  startRescue: (apply: boolean) => adminFetch<RescueJob>('/api/admin/quiz/media/rescue', { method: 'POST', ...json({ apply }) }),
   editors: () => adminFetch<{ editors: QuizEditor[] }>('/api/admin/quiz/editors'),
   saveEditor: (editor: Pick<QuizEditor, 'discordId' | 'label' | 'role' | 'categories' | 'canPublish'>) =>
     adminFetch<{ editors: QuizEditor[] }>('/api/admin/quiz/editors', { method: 'PUT', ...json({ editor }) }),
