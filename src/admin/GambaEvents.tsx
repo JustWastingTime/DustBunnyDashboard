@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AdminError, adminApi, type GambaEntry, type GambaEvent, type GambaTournament } from './api'
+import { LinesTextarea } from './entryForm'
 import { Badge, FilterChips, SortTh, TableToolbar } from './table'
 import { formatWhen, matchesQuery, relativeWhen, stamp, useSorted } from './tableData'
 
@@ -359,7 +360,7 @@ export function GambaEventEditor({ eventId, creating, owner, navigate }: {
       </label>
     </div>
     {event.availability === 'guilds' && <label className="admin-field">Guild IDs, one per line
-      <textarea value={event.guildIds.join('\n')} disabled={!owner} onChange={(input) => set({ guildIds: input.target.value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
+      <LinesTextarea values={event.guildIds} disabled={!owner} onChange={(guildIds) => set({ guildIds })} />
     </label>}
     <label className="admin-field">Thread ID
       <input value={event.threadId || ''} disabled={!owner} onChange={(input) => set({ threadId: input.target.value })} />

@@ -3,7 +3,7 @@ import { AdminError, adminApi } from './api'
 import { ActivationMapEditor } from './ActivationMapEditor'
 import { suggestActivationMap } from './lib/activationMap'
 import { convertConditions } from './lib/convertConditions'
-import { Area, Choice, Collapsible, DiffPreview, SaveBar, Text, lines, splitLines, useLoadedEntry } from './entryForm'
+import { Area, Choice, Collapsible, LinesArea, DiffPreview, SaveBar, Text, useLoadedEntry } from './entryForm'
 import { hintOf, plural } from './lib/summary'
 import { SKILL_CATEGORIES, SKILL_RARITIES } from './icons'
 import { SkillTip } from './SkillTip'
@@ -108,8 +108,8 @@ export function SkillEditor({ entryKey, creating, owner, navigate }: {
                 <legend>Effect {index + 1}</legend>
                 <Text label="Description" value={String(effect.description || '')} disabled={!owner} onChange={(description) => writeEffect(index, { description })} />
                 <div className="field-pair">
-                  <Area label="Preconditions (one per line)" className="short-area" value={lines(effect.preconditions)} disabled={!owner} onChange={(value) => writeEffect(index, { preconditions: splitLines(value) })} />
-                  <Area label="Conditions (one per line)" className="short-area" value={lines(effect.conditions)} disabled={!owner} onChange={(value) => writeEffect(index, { conditions: splitLines(value) })} />
+                  <LinesArea label="Preconditions (one per line)" className="short-area" values={effect.preconditions} disabled={!owner} onChange={(preconditions) => writeEffect(index, { preconditions })} />
+                  <LinesArea label="Conditions (one per line)" className="short-area" values={effect.conditions} disabled={!owner} onChange={(conditions) => writeEffect(index, { conditions })} />
                 </div>
                 <details className="condition-paste">
                   <summary>Paste condition code</summary>
@@ -129,7 +129,7 @@ export function SkillEditor({ entryKey, creating, owner, navigate }: {
           <ActivationMapEditor value={draft.activation_map} disabled={!owner} onChange={(activation_map) => set({ activation_map })} />
           <Collapsible title="Aliases & review" hint={hintOf([plural(aliases, 'alias', 'aliases'), String(draft.review || '').trim() && 'review'])}>
             <div className="field-pair">
-              <Area label="Aliases (one per line)" value={lines(draft.aliases)} disabled={!owner} onChange={(value) => set({ aliases: splitLines(value) })} />
+              <LinesArea label="Aliases (one per line)" values={draft.aliases} disabled={!owner} onChange={(aliases) => set({ aliases })} />
               <Area label="Review" value={String(draft.review || '')} disabled={!owner} onChange={(review) => set({ review })} />
             </div>
           </Collapsible>
