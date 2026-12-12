@@ -70,9 +70,11 @@
 .viz-verdict { margin-left: auto; font-size: .8rem; font-weight: 650; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--line); color: var(--warning); background: var(--surface-2); }
 .viz-verdict.sure { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-dark); }
 .viz-verdict.miss { color: var(--muted); }
+.viz-verdict.maybe { color: var(--muted); border-style: dashed; }
 .viz-chips { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .15rem; }
 .viz-chip { font-size: .7rem; font-weight: 650; font-variant-numeric: tabular-nums; padding: 0 .4rem; border-radius: 999px; border: 1px solid var(--line); color: var(--warning); background: var(--surface-2); }
 .viz-chip.sure { color: var(--accent); border-color: var(--accent-dark); background: var(--accent-soft); }
+.viz-chip.maybe { color: var(--muted); border-style: dashed; }
 .viz-chip.miss { color: var(--muted); opacity: .75; }
 .viz-per-course { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
 .viz-per-course li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .55rem; align-items: start; }
@@ -98,6 +100,7 @@
 .viz-row-main strong { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .viz-row-main small { color: var(--muted); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .viz-chance { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .85rem; padding: .15rem .5rem; border-radius: 999px; background: var(--surface-2); color: var(--warning); border: 1px solid var(--line); }
+.viz-chance.maybe { color: var(--muted); border-style: dashed; }
 .viz-chance.sure { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-dark); }
 
 .viz-detail { position: sticky; top: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem 1rem; min-width: 0; }

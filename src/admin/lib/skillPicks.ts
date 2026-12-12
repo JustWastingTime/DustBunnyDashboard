@@ -40,6 +40,14 @@ export function firingText(firing: Firing, lateStart: number) {
   return `Random point in ${shown}${more}`
 }
 
+/** For a 0% pick that can still land: the stretch it can wait through into the window. */
+export function reachText(pick: Pick<SkillPick, 'firing' | 'window' | 'possible'>) {
+  if (!pick.possible || pick.firing.mode !== 'point') return ''
+  const range = (pick.firing.reach || []).find((item) => item.end > pick.window.start && item.start < pick.window.end)
+  if (!range) return ''
+  return `Can still land in the window if its other conditions are only met late (it can fire up to ${meters(range.end)})`
+}
+
 export function kindLabel(kinds: SkillPick['kinds']) {
   const words = { accel: 'Acceleration', target: 'Target speed', current: 'Current speed' } as const
   return kinds.map((kind) => words[kind]).join(' + ')
@@ -79,8 +87,10 @@ export type MultiPick = {
   /** The recommendation from the first course it lands on, for its effect text. */
   pick: SkillPick
   perCourse: Array<SkillPick | null>
-  /** How many courses it lands on. */
+  /** How many courses it lands on (chance above 0). */
   hits: number
+  /** How many more it can only land on if it fires late (0%, possible). */
+  maybes: number
   /** Average chance over all courses (a miss counts as 0). */
   chance: number
 }
@@ -108,6 +118,7 @@ export function combinePicks(lists: SkillPick[][], rule: SkillPick['rule']): Mul
           pick,
           perCourse: lists.map(() => null),
           hits: 0,
+          maybes: 0,
           chance: 0,
         }
         byName.set(pick.skill, entry)
@@ -119,12 +130,14 @@ export function combinePicks(lists: SkillPick[][], rule: SkillPick['rule']): Mul
   for (const entry of out) {
     const present = entry.perCourse.filter((item): item is SkillPick => Boolean(item))
     entry.pick = present[0]
-    entry.hits = present.length
+    entry.hits = present.filter((item) => item.chance > 0).length
+    entry.maybes = present.filter((item) => item.chance <= 0 && item.possible).length
     entry.chance = Math.round(present.reduce((sum, item) => sum + item.chance, 0) / Math.max(1, lists.length))
   }
   return out.sort((a, b) =>
     b.hits - a.hits
     || b.chance - a.chance
+    || b.maybes - a.maybes
     || (RARITY_ORDER[a.rarity] ?? 9) - (RARITY_ORDER[b.rarity] ?? 9)
     || (b.pick.value ?? 0) - (a.pick.value ?? 0)
     || a.skill.localeCompare(b.skill))

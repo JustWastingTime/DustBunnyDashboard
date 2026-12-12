@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SkillPick } from '../api'
-import { combinePicks, filterPicks, firingText, kindLabel, markerText, otherConditions } from './skillPicks'
+import { combinePicks, filterPicks, firingText, kindLabel, markerText, otherConditions, reachText } from './skillPicks'
 
 function pick(partial: Partial<SkillPick>): SkillPick {
   return {
@@ -74,5 +74,18 @@ describe('combining courses', () => {
     const combined = combinePicks([a, b], 'accel')
     expect(combined.map((c) => [c.skill, c.hits, c.chance])).toEqual([['Both', 2, 75], ['Only A', 1, 50]])
     expect(combined[1].perCourse[1]).toBeNull()
+  })
+
+  it('counts a 0% possible pick as a maybe, not a hit', () => {
+    const maybe = pick({ skill: 'Late Waiter', chance: 0, possible: true })
+    const combined = combinePicks([[maybe], [pick({ skill: 'Late Waiter', chance: 100 })]], 'accel')
+    expect(combined[0].hits).toBe(1)
+    expect(combined[0].maybes).toBe(1)
+  })
+
+  it('says how far a possible pick can wait', () => {
+    const maybe = pick({ chance: 0, possible: true, firing: { mode: 'point', at: 825, reach: [{ start: 825, end: 1067 }] }, window: { start: 987, end: 1227 } })
+    expect(reachText(maybe)).toMatch(/up to 1067m/)
+    expect(reachText(pick({}))).toBe('')
   })
 })
