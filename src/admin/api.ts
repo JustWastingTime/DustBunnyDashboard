@@ -143,7 +143,8 @@ export type SkillPicks = {
   layout: CourseRow[]
   elevation: Array<CourseRow & { type: string }>
   timing: { length: number; lateStart: number; lastSpurtStart: number | null; baseSpeed: number; durationScale: number }
-  leeway: number
+  windows: { targetBefore: number; accelBefore: number; accelAfter: number }
+  ruleWindows: { accel: { start: number; end: number }; target: { start: number; end: number } }
   considered: number
   notOnCourse: number
   recommendations: SkillPick[]
@@ -177,8 +178,9 @@ export const adminApi = {
       '/api/admin/public/skill-preview',
       { method: 'POST', body: JSON.stringify(body) },
     ),
-  skillPicks: (course: { cmNumber?: string; mapQuery?: string }, leeway: number) => {
-    const query = new URLSearchParams({ leeway: String(leeway) })
+  /** Window sizes are percent of course length. */
+  skillPicks: (course: { cmNumber?: string; mapQuery?: string }, windows: { target: number; accelBefore: number; accelAfter: number }) => {
+    const query = new URLSearchParams({ target: String(windows.target), accelBefore: String(windows.accelBefore), accelAfter: String(windows.accelAfter) })
     if (course.mapQuery) query.set('map', course.mapQuery)
     else if (course.cmNumber) query.set('cm', course.cmNumber)
     return adminFetch<SkillPicks>(`/api/admin/public/tools/skill-recommendations?${query}`)
