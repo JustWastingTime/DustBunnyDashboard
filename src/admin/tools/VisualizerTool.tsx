@@ -3,7 +3,7 @@ import { adminApi, type SkillMarker, type SkillMarkers, type SkillPick, type Ski
 import { skillIcon } from '../icons'
 import { SkillField, SkillTip } from '../SkillTip'
 import './visualizer.css'
-import { STYLES, combinePicks, filterPicks, firingText, kindLabel, markerText, otherConditions, rarityLabel, type MultiPick } from '../lib/skillPicks'
+import { STYLES, combinePicks, filterPicks, firingText, kindLabel, markerText, otherConditions, rarityLabel, reachText, type MultiPick } from '../lib/skillPicks'
 import { slopeProfile } from '../lib/elevation'
 
 type Rule = SkillPick['rule']
@@ -18,6 +18,12 @@ const DEFAULT_WINDOWS = { target: 10, accelBefore: 5, accelAfter: 10 }
 type Windows = typeof DEFAULT_WINDOWS
 /** Tournaments that share one uma across courses rarely use more than a handful. */
 const MAX_COURSES = 4
+const RULES: Array<{ rule: Rule; label: string }> = [
+  { rule: 'accel', label: 'Acceleration' },
+  { rule: 'current', label: 'Current speed' },
+  { rule: 'target', label: 'Target speed' },
+]
+const WINDOW_LABEL: Record<Rule, string> = { accel: 'Accel window', current: 'Current speed window', target: 'Target speed window' }
 const SLOPE_COLORS: Record<string, string> = { flat: '#8DB86A', uphill: '#E89548', downhill: '#C49AA8' }
 
 function message(reason: unknown) {
@@ -110,10 +116,7 @@ export function VisualizerTool() {
 
   const lists = useMemo(() => loaded.map((entry) => entry.data?.recommendations || []), [loaded])
   const combined = useMemo(() => combinePicks(lists, rule), [lists, rule])
-  const counts = useMemo(() => ({
-    accel: combinePicks(lists, 'accel').length,
-    target: combinePicks(lists, 'target').length,
-  }), [lists])
+  const counts = useMemo(() => Object.fromEntries(RULES.map(({ rule: item }) => [item, combinePicks(lists, item).length])) as Record<Rule, number>, [lists])
   const shown = useMemo(() => {
     const filtered = filterPicks(combined, { query, rarities, style, minChance })
     return multi && everyCourse ? filtered.filter((pick) => pick.hits === courses.length) : filtered
@@ -157,8 +160,8 @@ export function VisualizerTool() {
       <div className="viz-picker-foot">
         {courses.length < MAX_COURSES && <button type="button" className="add-row" onClick={() => setCourses((list) => [...list, { id: nextCourseId++, cmNumber: '', mapQuery: '' }])}>+ Add course</button>}
         <PercentField label="Target speed before" value={windows.target} onChange={(target) => setWindows((w) => ({ ...w, target }))} />
-        <PercentField label="Accel before" value={windows.accelBefore} onChange={(accelBefore) => setWindows((w) => ({ ...w, accelBefore }))} />
-        <PercentField label="Accel after" value={windows.accelAfter} onChange={(accelAfter) => setWindows((w) => ({ ...w, accelAfter }))} />
+        <PercentField label="Accel & current before" value={windows.accelBefore} onChange={(accelBefore) => setWindows((w) => ({ ...w, accelBefore }))} />
+        <PercentField label="Accel & current after" value={windows.accelAfter} onChange={(accelAfter) => setWindows((w) => ({ ...w, accelAfter }))} />
       </div>
     </div>
 
@@ -178,8 +181,8 @@ export function VisualizerTool() {
           {multi && <span className="viz-num">{index + 1}</span>}
           <strong>{data.label}</strong>
           <span className="muted">{[data.track?.distance_meters || `${data.timing.length}m`, data.track?.terrain, data.track?.distance_type, data.track?.direction].filter(Boolean).join(' · ')}</span>
-          {multi && focus?.kind === 'pick' && <span className={`viz-verdict${coursePick ? (coursePick.chance === 100 ? ' sure' : '') : ' miss'}`}>
-            {coursePick ? `In window ${coursePick.chance}%` : 'Misses the window'}
+          {multi && focus?.kind === 'pick' && <span className={`viz-verdict${coursePick ? (coursePick.chance === 100 ? ' sure' : coursePick.chance > 0 ? '' : ' maybe') : ' miss'}`}>
+            {coursePick ? (coursePick.chance > 0 ? `In window ${coursePick.chance}%` : 'Only if it fires late') : 'Misses the window'}
           </span>}
         </div>
         <CourseBars data={data} rule={rule} pick={coursePick} markers={marks.data?.markers || null} markerError={marks.error || (marks.data?.doesNotWork ? `Doesn't work here: ${marks.data.reasons.join(', ') || 'track mismatch'}` : '')} />
@@ -188,12 +191,9 @@ export function VisualizerTool() {
     })}
 
     <div className="viz-tabs" role="tablist" aria-label="Recommendation rule">
-      <button type="button" role="tab" aria-selected={rule === 'accel'} className={rule === 'accel' ? 'on' : ''} onClick={() => setRule('accel')}>
-        Acceleration &amp; current speed <span className="muted">{loading ? '' : counts.accel}</span>
-      </button>
-      <button type="button" role="tab" aria-selected={rule === 'target'} className={rule === 'target' ? 'on' : ''} onClick={() => setRule('target')}>
-        Target speed <span className="muted">{loading ? '' : counts.target}</span>
-      </button>
+      {RULES.map((item) => <button key={item.rule} type="button" role="tab" aria-selected={rule === item.rule} className={rule === item.rule ? 'on' : ''} onClick={() => setRule(item.rule)}>
+        {item.label} <span className="muted">{loading ? '' : counts[item.rule]}</span>
+      </button>)}
     </div>
 
     <div className="table-toolbar">
@@ -209,6 +209,7 @@ export function VisualizerTool() {
       </select>
       <select value={minChance} onChange={(event) => setMinChance(Number(event.target.value))} aria-label="Chance">
         <option value={0}>Any chance</option>
+        <option value={1}>Hide 0% (only if it fires late)</option>
         <option value={50}>{multi ? 'Average 50% or better' : '50% or better'}</option>
         <option value={100}>{multi ? 'Always lands on every course' : 'Always lands'}</option>
       </select>
@@ -261,14 +262,14 @@ function PickRow({ pick, on, multi, lateStart, onClick }: { pick: MultiPick; on:
       <strong>{pick.skill}</strong>
       <small>{[rarityLabel(pick.rarity), pick.horse, pick.styles.join(' / ')].filter(Boolean).join(' · ')}</small>
       {multi
-        ? <span className="viz-chips">{pick.perCourse.map((item, index) => <span key={index} className={`viz-chip${item ? (item.chance === 100 ? ' sure' : '') : ' miss'}`} title={item ? `Course ${index + 1}: ${item.chance}% in the window` : `Course ${index + 1}: misses the window`}>
+        ? <span className="viz-chips">{pick.perCourse.map((item, index) => <span key={index} className={`viz-chip${item ? (item.chance === 100 ? ' sure' : item.chance > 0 ? '' : ' maybe') : ' miss'}`} title={item ? (item.chance > 0 ? `Course ${index + 1}: ${item.chance}% in the window` : `Course ${index + 1}: 0%, can only land if it fires late`) : `Course ${index + 1}: misses the window`}>
           {index + 1}: {item ? `${item.chance}%` : '—'}
         </span>)}</span>
-        : <small>{firingText(pick.pick.firing, lateStart)}</small>}
+        : <small>{pick.pick.possible ? `${firingText(pick.pick.firing, lateStart)}, but can wait into the window` : firingText(pick.pick.firing, lateStart)}</small>}
     </span>
     {multi
-      ? <span className={`viz-chance${pick.hits === total ? ' sure' : ''}`} title={`Lands in the window on ${pick.hits} of ${total} courses, ${pick.chance}% on average`}>{pick.hits}/{total}</span>
-      : <span className={`viz-chance${pick.chance === 100 ? ' sure' : ''}`} title="Chance the skill fires inside the window">{pick.chance}%</span>}
+      ? <span className={`viz-chance${pick.hits === total ? ' sure' : pick.hits ? '' : ' maybe'}`} title={`Lands in the window on ${pick.hits} of ${total} courses, ${pick.chance}% on average${pick.maybes ? `; can only land late on ${pick.maybes} more` : ''}`}>{pick.hits}/{total}</span>
+      : <span className={`viz-chance${pick.chance === 100 ? ' sure' : pick.chance > 0 ? '' : ' maybe'}`} title={pick.chance > 0 ? 'Chance the skill fires inside the window' : 'Usually fires before the window; only lands if its other conditions are met late'}>{pick.chance}%</span>}
   </button>
 }
 
@@ -276,12 +277,12 @@ function RuleText({ data, rule, compact }: { data: SkillPicks; rule: Rule; compa
   const { timing, windows, ruleWindows } = data
   if (compact) {
     const w = ruleWindows[rule]
-    return <p className="viz-rules">Late race starts at <b>{timing.lateStart}m</b>. {rule === 'accel' ? 'Accel' : 'Target speed'} window {Math.round(w.start)}–{Math.round(w.end)}m.</p>
+    return <p className="viz-rules">Late race starts at <b>{timing.lateStart}m</b>. {WINDOW_LABEL[rule]} {Math.round(w.start)}–{Math.round(w.end)}m.</p>
   }
   return <p className="viz-rules">
     Late race starts at <b>{timing.lateStart}m</b>.{' '}
-    {rule === 'accel'
-      ? <>Acceleration and current speed skills count when they fire from {pctText(windows.accelBefore)} of the course before it to {pctText(windows.accelAfter)} after it ({ruleWindows.accel.start}–{ruleWindows.accel.end}m).</>
+    {rule !== 'target'
+      ? <>{rule === 'accel' ? 'Acceleration' : 'Current speed'} skills count when they fire from {pctText(windows.accelBefore)} of the course before it to {pctText(windows.accelAfter)} after it ({ruleWindows[rule].start}–{ruleWindows[rule].end}m). Skills at 0% usually fire before that, but can still land if their other conditions are only met late.</>
       : <>Target speed skills count when they fire in the {pctText(windows.targetBefore)} of the course before it ({ruleWindows.target.start}–{ruleWindows.target.end}m), so the boost is already running when the late race begins. Firing right at the late-race start is too late.</>}
   </p>
 }
@@ -345,7 +346,7 @@ function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPic
   const lines = (markers || []).filter((marker): marker is Extract<SkillMarker, { type: 'line' }> => marker.type === 'line')
   // The effect runs on from where the recommended pick fires.
   const carryFrom = pick?.firing.mode === 'point' ? pick.firing.at : null
-  const windowLabel = rule === 'accel' ? 'Accel window' : 'Target speed window'
+  const windowLabel = WINDOW_LABEL[rule]
   const hasPre = boxes.some((box) => box.behavior === 'precondition')
   const hasRandom = boxes.some((box) => box.behavior === 'random')
   const hasAsap = boxes.some((box) => box.behavior !== 'random' && box.behavior !== 'precondition') || lines.length > 0
@@ -402,7 +403,7 @@ function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPic
     </div>
     <span />
     <div className="viz-legend">
-      {window && <span><i className="k-window" />{rule === 'accel' ? 'Where an accel skill should fire' : 'Where a target speed skill should fire to still be running at late race'}</span>}
+      {window && <span><i className="k-window" />{rule === 'target' ? 'Where a target speed skill should fire to still be running at late race' : `Where ${rule === 'accel' ? 'an accel' : 'a current speed'} skill should fire`}</span>}
       {pk.length > 0 && <span><i className="k-pk" />Position keep ends</span>}
       {carryFrom != null && <span><i className="k-fire" />Fires here</span>}
       {hasAsap && <span><i className="k-asap" />Fires as soon as it can</span>}
@@ -421,7 +422,7 @@ function PickDetail({ pick, courses }: { pick: MultiPick; courses: Array<SkillPi
   return <div className="viz-detail-body">
     <div className="viz-detail-head">
       <SkillTip name={pick.skill}><strong>{pick.skill}</strong></SkillTip>
-      <span className={`viz-chance${sure ? ' sure' : ''}`}>{multi ? `${pick.hits}/${courses.length}` : `${first.chance}%`}</span>
+      <span className={`viz-chance${sure ? ' sure' : (multi ? pick.hits : first.chance) > 0 ? '' : ' maybe'}`}>{multi ? `${pick.hits}/${courses.length}` : `${first.chance}%`}</span>
     </div>
     <p className="muted">{[rarityLabel(pick.rarity), pick.horse, kindLabel(first.kinds)].filter(Boolean).join(' · ')}</p>
     <p>{first.description}</p>
@@ -435,13 +436,13 @@ function PickDetail({ pick, courses }: { pick: MultiPick; courses: Array<SkillPi
             <span>
               <b>{courses[index]?.label || `Course ${index + 1}`}</b>
               <small>{item
-                ? `${firingText(item.firing, courses[index]?.timing.lateStart ?? 0)}. ${item.chance === 100 ? 'Always in the window.' : `${item.chance}% in the window.`}`
+                ? `${firingText(item.firing, courses[index]?.timing.lateStart ?? 0)}. ${item.chance === 100 ? 'Always in the window.' : item.chance > 0 ? `${item.chance}% in the window.` : `${reachText(item)}.`}`
                 : 'Doesn’t land in the window here (fires elsewhere, or not on this course).'}</small>
             </span>
           </li>)}
         </ul>
       </>
-      : <p>{firingText(first.firing, courses[0]?.timing.lateStart ?? 0)}. {first.chance === 100 ? 'It always lands in the window.' : `${first.chance}% of its random range is in the window.`}</p>}
+      : <p>{firingText(first.firing, courses[0]?.timing.lateStart ?? 0)}. {first.chance === 100 ? 'It always lands in the window.' : first.chance > 0 ? `${first.chance}% of its random range is in the window.` : `${reachText(first)}.`}</p>}
     {others.length > 0 && <>
       <p className="viz-label">Also needs</p>
       <ul className="viz-conds">{others.map((line) => <li key={line}>{line}</li>)}</ul>

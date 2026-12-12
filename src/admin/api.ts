@@ -103,17 +103,19 @@ export type ClubGuild = {
   clubs: Array<{ circleId: string; circleName: string | null }>
 }
 
-export type Firing = { mode: 'point'; at: number } | { mode: 'random'; ranges: Array<{ start: number; end: number }> }
+export type Firing = { mode: 'point'; at: number; reach?: Array<{ start: number; end: number }> } | { mode: 'random'; ranges: Array<{ start: number; end: number }> }
 export type SkillPick = {
   skill: string
   rarity: string
   category: string
   gametoraId: string | null
   horse: string | null
-  rule: 'accel' | 'target'
+  rule: 'accel' | 'current' | 'target'
   kinds: Array<'accel' | 'target' | 'current'>
   effect: number
   chance: number
+  /** 0% as computed, but its as-soon-as-possible box runs into the window, so it can land there if it fires late. */
+  possible?: boolean
   firing: Firing
   window: { start: number; end: number }
   span: number
@@ -146,7 +148,7 @@ export type SkillPicks = {
   positionKeepEnds: number[]
   timing: { length: number; lateStart: number; lastSpurtStart: number | null; baseSpeed: number; durationScale: number }
   windows: { targetBefore: number; accelBefore: number; accelAfter: number }
-  ruleWindows: { accel: { start: number; end: number }; target: { start: number; end: number } }
+  ruleWindows: Record<'accel' | 'current' | 'target', { start: number; end: number }>
   considered: number
   notOnCourse: number
   recommendations: SkillPick[]
