@@ -101,6 +101,38 @@ export type ClubGuild = {
   clubs: Array<{ circleId: string; circleName: string | null }>
 }
 
+export type Firing = { mode: 'point'; at: number } | { mode: 'random'; ranges: Array<{ start: number; end: number }> }
+export type SkillPick = {
+  skill: string
+  rarity: string
+  category: string
+  gametoraId: string | null
+  horse: string | null
+  rule: 'accel' | 'target'
+  kinds: Array<'accel' | 'target' | 'current'>
+  effect: number
+  chance: number
+  firing: Firing
+  window: { start: number; end: number }
+  span: number
+  duration: number | null
+  value: number | null
+  description: string
+  inherited: string
+  conditions: string[]
+  styles: string[]
+}
+export type SkillPicks = {
+  label: string
+  track: Record<string, string> | null
+  zones: Array<{ start: number; end: number; label: string }>
+  timing: { length: number; lateStart: number; lastSpurtStart: number | null; baseSpeed: number; durationScale: number }
+  leeway: number
+  considered: number
+  notOnCourse: number
+  recommendations: SkillPick[]
+}
+
 export const adminApi = {
   me: () => adminFetch<AdminMe>('/api/admin/me'),
   publicList: (dataset: string, q = '', limit = 5000) =>
@@ -128,6 +160,12 @@ export const adminApi = {
       '/api/admin/public/skill-preview',
       { method: 'POST', body: JSON.stringify(body) },
     ),
+  skillPicks: (course: { cmNumber?: string; mapQuery?: string }, leeway: number) => {
+    const query = new URLSearchParams({ leeway: String(leeway) })
+    if (course.mapQuery) query.set('map', course.mapQuery)
+    else if (course.cmNumber) query.set('cm', course.cmNumber)
+    return adminFetch<SkillPicks>(`/api/admin/public/tools/skill-recommendations?${query}`)
+  },
   premium: () => adminFetch<{ guilds: PremiumGuild[] }>('/api/admin/premium'),
   setPremium: (guildId: string, body: { enabled?: boolean; note?: string; endsAt?: string | null; extendMonth?: boolean }) =>
     adminFetch<{ guildId: string; premium: boolean; note: string; endsAt: string | null }>(`/api/admin/premium/${guildId}`, { method: 'PUT', body: JSON.stringify(body) }),
