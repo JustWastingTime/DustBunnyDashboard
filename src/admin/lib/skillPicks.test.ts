@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SkillPick } from '../api'
-import { filterPicks, firingText, kindLabel, markerText, otherConditions } from './skillPicks'
+import { combinePicks, filterPicks, firingText, kindLabel, markerText, otherConditions } from './skillPicks'
 
 function pick(partial: Partial<SkillPick>): SkillPick {
   return {
@@ -64,5 +64,15 @@ describe('skill picks', () => {
     expect(markerText({ type: 'box', behavior: 'random', effects: [2], start: 10, end: 20 })).toBe('Random point in 10–20m (effect 2)')
     expect(markerText({ type: 'box', behavior: 'precondition', effects: [], start: 0, end: 5 })).toBe('Precondition in 0–5m')
     expect(markerText({ type: 'line', at: 1900 })).toBe('Fires at 1900m')
+  })
+})
+
+describe('combining courses', () => {
+  it('ranks skills that land on more courses first', () => {
+    const a = [pick({ skill: 'Both', chance: 50 }), pick({ skill: 'Only A', chance: 100 })]
+    const b = [pick({ skill: 'Both', chance: 100 }), pick({ skill: 'Target', rule: 'target' })]
+    const combined = combinePicks([a, b], 'accel')
+    expect(combined.map((c) => [c.skill, c.hits, c.chance])).toEqual([['Both', 2, 75], ['Only A', 1, 50]])
+    expect(combined[1].perCourse[1]).toBeNull()
   })
 })

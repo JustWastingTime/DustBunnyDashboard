@@ -141,7 +141,9 @@ export type SkillPicks = {
   track: Record<string, string> | null
   zones: CourseRow[]
   layout: CourseRow[]
-  elevation: Array<CourseRow & { type: string }>
+  elevation: Array<CourseRow & { type: string; change?: number }>
+  elevationScale: number | null
+  positionKeepEnds: number[]
   timing: { length: number; lateStart: number; lastSpurtStart: number | null; baseSpeed: number; durationScale: number }
   windows: { targetBefore: number; accelBefore: number; accelAfter: number }
   ruleWindows: { accel: { start: number; end: number }; target: { start: number; end: number } }

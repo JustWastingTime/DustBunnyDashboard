@@ -9,8 +9,10 @@ export type PickFilters = {
   minChance: number
 }
 
+type Filterable = Pick<SkillPick, 'skill' | 'horse' | 'rarity' | 'styles' | 'chance'>
+
 /** A skill locked to running styles is kept only when the chosen style is one of them. */
-export function filterPicks(picks: SkillPick[], filters: PickFilters) {
+export function filterPicks<T extends Filterable>(picks: T[], filters: PickFilters) {
   const q = filters.query.trim().toLowerCase()
   return picks.filter((pick) => {
     if (filters.rarities.length && !filters.rarities.includes(pick.rarity)) return false
@@ -64,4 +66,66 @@ export function markerText(marker: SkillMarker, showEffect = true) {
   if (marker.behavior === 'random') return `Random point in ${range}${effect}`
   if (marker.behavior === 'precondition') return `Precondition in ${range}${effect}`
   return `As soon as it can in ${range}${effect}`
+}
+
+/** One skill across every course being compared. `perCourse[i]` is null where it misses course i. */
+export type MultiPick = {
+  key: string
+  skill: string
+  rarity: string
+  category: string
+  horse: string | null
+  styles: string[]
+  /** The recommendation from the first course it lands on, for its effect text. */
+  pick: SkillPick
+  perCourse: Array<SkillPick | null>
+  /** How many courses it lands on. */
+  hits: number
+  /** Average chance over all courses (a miss counts as 0). */
+  chance: number
+}
+
+const RARITY_ORDER: Record<string, number> = { unique: 0, evo: 1, rare: 2, normal: 3 }
+
+/**
+ * Merge each course's recommendations for one rule. Skills that land on more courses
+ * come first, then by average chance, rarity, effect size and name.
+ */
+export function combinePicks(lists: SkillPick[][], rule: SkillPick['rule']): MultiPick[] {
+  const byName = new Map<string, MultiPick>()
+  lists.forEach((list, index) => {
+    for (const pick of list) {
+      if (pick.rule !== rule) continue
+      let entry = byName.get(pick.skill)
+      if (!entry) {
+        entry = {
+          key: `${pick.skill}-${rule}`,
+          skill: pick.skill,
+          rarity: pick.rarity,
+          category: pick.category,
+          horse: pick.horse,
+          styles: pick.styles,
+          pick,
+          perCourse: lists.map(() => null),
+          hits: 0,
+          chance: 0,
+        }
+        byName.set(pick.skill, entry)
+      }
+      entry.perCourse[index] = pick
+    }
+  })
+  const out = [...byName.values()]
+  for (const entry of out) {
+    const present = entry.perCourse.filter((item): item is SkillPick => Boolean(item))
+    entry.pick = present[0]
+    entry.hits = present.length
+    entry.chance = Math.round(present.reduce((sum, item) => sum + item.chance, 0) / Math.max(1, lists.length))
+  }
+  return out.sort((a, b) =>
+    b.hits - a.hits
+    || b.chance - a.chance
+    || (RARITY_ORDER[a.rarity] ?? 9) - (RARITY_ORDER[b.rarity] ?? 9)
+    || (b.pick.value ?? 0) - (a.pick.value ?? 0)
+    || a.skill.localeCompare(b.skill))
 }
