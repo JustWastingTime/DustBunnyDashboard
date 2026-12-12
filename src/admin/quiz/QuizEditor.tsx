@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { quizApi, errorText, uploadPicture, type CategoryFile, type CategorySummary, type QuizAccess, type RawQuestion, type Submission } from './api'
 import {
-  DIFFICULTIES, DIFFICULTY_LABEL, IMPORT_KEY, blankEntry, checkQuestion, entryFromRaw, entryToRaw, fillPrompt, isImageUrl, isToken, isUrl,
+  DIFFICULTIES, DIFFICULTY_LABEL, IMPORT_KEY, blankEntry, checkQuestion, entryFromRaw, entryToRaw, fillPrompt, isImageUrl, isUrl,
   newQuestion, parsePastedRows, previewOptions, questionFromRaw, questionToRaw, usesSlot,
   type Difficulty, type EditEntry, type EditQuestion, type PendingImport,
 } from './model'
 import { PromptText } from './QuizLibrary'
 import { ApprovePanel } from './QuizTest'
+import { QuizCropper } from './QuizCropper'
+import { TagInput } from './TagInput'
 import './quiz.css'
 
 type Props = {
@@ -48,6 +50,7 @@ export function QuizEditor({ access, categoryId, question: questionParam, submis
   const [filter, setFilter] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const [paste, setPaste] = useState<string | null>(null)
+  const [cropping, setCropping] = useState(false)
   const [poolEdit, setPoolEdit] = useState<{ name: string; text: string; isNew: boolean } | null>(null)
   const [approving, setApproving] = useState(false)
 
@@ -321,10 +324,26 @@ export function QuizEditor({ access, categoryId, question: questionParam, submis
             <span>{q.shape === 'template' ? <>Entries <span className="muted">· {q.entries.length}</span></> : 'Answers'}</span>
             {q.shape === 'template' && canEdit && <span className="admin-row">
               <a className="quiz-button" href="/admin/quizzes/coverage" onClick={(event) => { event.preventDefault(); navigate('/admin/quizzes/coverage') }}>Generate from data</a>
+              <button type="button" aria-pressed={cropping} onClick={() => setCropping((v) => !v)}>Crop a picture</button>
               <button type="button" onClick={() => setPaste(paste == null ? '' : null)}>Paste rows</button>
             </span>}
           </h2>
           {q.shape === 'template' && <p className="muted quiz-help">The first answer is correct. Click a row to preview it.</p>}
+
+          {cropping && q.shape === 'template' && canEdit && <QuizCropper
+            questionDifficulty={q.difficulty}
+            onClose={() => setCropping(false)}
+            onAdd={(rows) => {
+              const blank = q.entries.length === 1 && !q.entries[0].correct && !q.entries[0].subject
+              const entries = blank ? rows : [...q.entries, ...rows]
+              update({ prompt: q.prompt || "Who's that uma? It's ...", entries })
+              setSelected(entries.length - 1)
+              setFilter('')
+              setLimit((l) => Math.max(l, entries.length))
+              setError('')
+              setNotice(`Added ${rows.length} cropped entr${rows.length === 1 ? 'y' : 'ies'} for ${rows[0]?.correct}. ${saveLabel} to keep them.`)
+            }}
+          />}
 
           {paste != null && <div className="quiz-paste">
             <label className="admin-field">
@@ -469,31 +488,6 @@ function takeImport(categoryId: string, question: number | 'new' | null): Pendin
   } catch {
     return null
   }
-}
-
-function TagInput({ label, values, disabled, onChange }: { label: string; values: string[]; disabled: boolean; onChange: (next: string[]) => void }) {
-  const [text, setText] = useState('')
-  const input = useRef<HTMLInputElement>(null)
-  const commit = () => {
-    const parts = text.split(',').map((p) => p.trim()).filter(Boolean)
-    if (parts.length) onChange([...values, ...parts])
-    setText('')
-  }
-  const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' || event.key === ',') {
-      event.preventDefault()
-      commit()
-    } else if (event.key === 'Backspace' && !text && values.length) {
-      onChange(values.slice(0, -1))
-    }
-  }
-  return <div className="tag-box quiz-tags" onClick={() => input.current?.focus()}>
-    {values.map((value, i) => <span key={`${value}-${i}`} className={`tag${isToken(value) ? ' quiz-token' : ''}`}>
-      {value}
-      {!disabled && <button type="button" aria-label={`Remove ${value}`} onClick={(event) => { event.stopPropagation(); onChange(values.filter((_, j) => j !== i)) }}>×</button>}
-    </span>)}
-    {!disabled && <input ref={input} aria-label={label} list="quiz-answer-options" value={text} placeholder={values.length ? '' : 'add…'} onChange={(event) => setText(event.target.value)} onKeyDown={onKey} onBlur={commit} />}
-  </div>
 }
 
 function PoolEditor({ value, onCancel, onSaved }: { value: { name: string; text: string; isNew: boolean }; onCancel: () => void; onSaved: (lists: Record<string, string[]>) => void }) {
