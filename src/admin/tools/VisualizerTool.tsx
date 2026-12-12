@@ -360,6 +360,11 @@ function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPic
       {pk.map((at) => <b key={`pk-${at}`} className="viz-pk-label" style={{ left: pct(at, length) }} title={`Position keep ends at ${at}m`}>PK<span className="viz-m"> {at}m</span></b>)}
       <b style={{ left: pct(lateStart, length) }}>Late<span className="viz-m"> race</span> {lateStart}m</b>
     </div>
+    <span className="viz-bar-label">Slope</span>
+    <div className="viz-bar viz-slope-row">
+      <SlopeProfile data={data} />
+      {guides}
+    </div>
     <span className="viz-bar-label">Phase</span>
     <div className="viz-bar">
       {data.zones.map((zone) => <span key={`${zone.label}-${zone.start}`} className={`viz-seg z-${zone.label.toLowerCase().split(' ')[0]}`} style={span(zone.start, zone.end, length)} title={`${zone.label} · ${zone.start}–${zone.end}m`}>{zone.label}</span>)}
@@ -371,11 +376,6 @@ function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPic
         const corner = /corner/i.test(row.label)
         return <span key={`${row.label}-${row.start}`} className={`viz-seg ${corner ? 't-corner' : 't-straight'}`} style={span(row.start, row.end, length)} title={`${row.label} · ${row.start}–${row.end}m`}>{corner ? row.label.replace(/^Corner\s*/i, 'C') : 'Straight'}</span>
       })}
-      {guides}
-    </div>
-    <span className="viz-bar-label">Slope</span>
-    <div className="viz-bar viz-slope-row">
-      <SlopeProfile data={data} />
       {guides}
     </div>
     <span className="viz-bar-label">Window</span>
