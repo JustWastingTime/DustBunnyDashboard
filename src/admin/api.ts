@@ -1,3 +1,5 @@
+import type { WheelCatalog } from './lib/wheel'
+
 export class AdminError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -123,6 +125,7 @@ export const adminApi = {
   datasets: () => adminFetch<{ datasets: Array<{ name: string; mode: string; public: boolean; file: string; count: number }> }>('/api/admin/datasets'),
   catalog: () => adminFetch<{ maps: Array<{ name: string }>; meets: Array<{ number: string; name: string }> }>('/api/admin/public/catalog/maps'),
   races: () => adminFetch<{ races: Array<{ id: string; name: string; grade: string; date: string }> }>('/api/admin/public/catalog/races'),
+  wheel: () => adminFetch<WheelCatalog>('/api/admin/public/catalog/wheel'),
   preview: (body: { skill?: unknown; skillName?: string; cmNumber?: string; mapQuery?: string }) =>
     adminFetch<{ label: string; shouldShowChart: boolean; doesNotWork: boolean; reasons: string[]; pngBase64: string | null }>(
       '/api/admin/public/skill-preview',
