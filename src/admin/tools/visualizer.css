@@ -22,8 +22,10 @@
 .viz-seg.z-last { background: #e195ab; }
 .viz-seg.t-straight { background: #8fa8c8; }
 .viz-seg.t-corner { background: #e8a85c; }
-.viz-seg.e-up { background: #6fbf73; }
-.viz-seg.e-down { background: #6aa6e0; }
+.viz-slope-row { height: 2.2rem; background: #0c1422; box-shadow: inset 0 0 0 1px var(--line); }
+.viz-slope { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.viz-pk { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #934761; pointer-events: none; }
+.viz-top b.viz-pk-label { color: #d77a9c; }
 .viz-lane { height: 1.9rem; background: #0c1422; box-shadow: inset 0 0 0 1px var(--line); }
 .viz-lane-empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: .75rem; color: var(--muted); }
 .viz-window-row { background: #0c1422; box-shadow: inset 0 0 0 1px var(--line); }
@@ -52,10 +54,30 @@
 .viz-legend .k-random { background: #e5484d; }
 .viz-legend .k-fire { width: .4rem; background: #ffd166; }
 .viz-legend .k-pre { background: repeating-linear-gradient(135deg, rgba(142, 160, 181, .55) 0 3px, transparent 3px 6px); border: 1px solid #8ea0b5; }
+.viz-legend .k-pk { width: 0; height: .9rem; border-left: 2px solid #934761; border-radius: 0; }
 .viz-legend .k-carry { height: 4px; background: repeating-linear-gradient(90deg, #ffd166 0 4px, transparent 4px 7px); }
-.viz-focus { margin-left: auto; display: inline-flex; gap: .5rem; align-items: baseline; font-size: .85rem; color: var(--muted); }
+.viz-focus { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; font-size: .9rem; color: var(--muted); }
 .viz-focus b { color: var(--ink); }
 .viz-effect { display: grid; gap: .3rem; padding-top: .4rem; border-top: 1px solid var(--line); }
+
+.viz-pickers { display: grid; gap: .6rem; }
+.viz-picker .icon-button { height: 2.5rem; width: 2.5rem; }
+.viz-picker-foot { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.viz-picker-foot .add-row { height: 2.5rem; padding: 0 .9rem; }
+.viz-num { display: inline-grid; place-items: center; flex: 0 0 auto; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); font-size: .78rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.viz-picker > .viz-num { align-self: center; margin-top: 1.3rem; }
+.viz-course-head .viz-num { align-self: center; }
+.viz-verdict { margin-left: auto; font-size: .8rem; font-weight: 650; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--line); color: var(--warning); background: var(--surface-2); }
+.viz-verdict.sure { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-dark); }
+.viz-verdict.miss { color: var(--muted); }
+.viz-chips { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .15rem; }
+.viz-chip { font-size: .7rem; font-weight: 650; font-variant-numeric: tabular-nums; padding: 0 .4rem; border-radius: 999px; border: 1px solid var(--line); color: var(--warning); background: var(--surface-2); }
+.viz-chip.sure { color: var(--accent); border-color: var(--accent-dark); background: var(--accent-soft); }
+.viz-chip.miss { color: var(--muted); opacity: .75; }
+.viz-per-course { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.viz-per-course li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .55rem; align-items: start; }
+.viz-per-course li > span:last-child { display: grid; gap: .1rem; }
+.viz-per-course small { color: var(--muted); font-size: .82rem; }
 
 .viz-tabs { display: flex; flex-wrap: wrap; gap: 1.2rem; border-bottom: 1px solid var(--line); }
 .admin-shell .viz-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 0 .2rem; min-height: 2.6rem; font-weight: 600; }
@@ -102,6 +124,12 @@
   .viz-bar-label { font-size: .6rem; }
   .viz-scale span:not(:first-child):not(:last-child) { display: none; }
   .viz-pct { flex: 1 1 30% !important; }
+  .viz-picker { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem .6rem; }
+  .viz-picker > .admin-field { grid-column: 2; }
+  .viz-picker > .viz-num { grid-column: 1; grid-row: 1 / span 2; margin-top: 0; }
+  .viz-picker > .icon-button { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+  .viz-m { display: none; }
+  .viz-verdict { margin-left: 0; }
   .viz-tabs { gap: .9rem; flex-wrap: nowrap; }
   .admin-shell .viz-tabs button { font-size: .85rem; padding: 0; }
 }
