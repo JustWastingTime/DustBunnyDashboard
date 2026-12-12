@@ -1,0 +1,81 @@
+/* Skill visualizer: course strip, recommendation list and detail panel. */
+.viz-page h1 { margin: 0 0 .25rem; }
+.viz-page h1 + p { margin: .35rem 0 0; max-width: 60rem; }
+.viz-leeway { flex: 0 0 9rem !important; }
+.viz-unit { display: flex; align-items: center; gap: .35rem; }
+.viz-unit input { width: 100%; height: 2.5rem; box-sizing: border-box; }
+.viz-unit span { color: var(--muted); font-weight: 400; }
+
+.viz-course { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem .9rem; display: grid; gap: .6rem; }
+.viz-course-head { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; }
+.viz-rules { margin: 0; font-size: .9rem; color: var(--muted); }
+.viz-rules b { color: var(--ink); }
+
+.viz-strip { display: grid; gap: .3rem; padding-top: 1.3rem; }
+.viz-track { position: relative; display: grid; gap: 3px; }
+.viz-zones { position: relative; height: 1.9rem; border-radius: 8px 8px 0 0; overflow: hidden; background: var(--surface-2); }
+.viz-zone { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 .45rem; font-size: .74rem; color: #0c1016; font-weight: 650; white-space: nowrap; overflow: hidden; box-sizing: border-box; border-right: 1px solid rgba(12, 16, 22, .35); }
+.viz-zone.z-early { background: #59b292; }
+.viz-zone.z-mid { background: #d4bc6a; }
+.viz-zone.z-late { background: #f7a5a5; }
+.viz-zone.z-last { background: #e195ab; }
+.viz-lane { position: relative; height: 1.1rem; border-radius: 0 0 8px 8px; background: #0c1422; overflow: hidden; }
+.viz-window { position: absolute; top: 0; bottom: 0; background: rgba(94, 224, 160, .22); box-shadow: inset 0 0 0 2px var(--accent); border-radius: 3px; }
+.viz-fire-range { position: absolute; top: 25%; height: 50%; background: #e5484d; border-radius: 2px; }
+.viz-fire-point { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #e5484d; }
+.viz-carry { position: absolute; top: 35%; height: 30%; background: repeating-linear-gradient(90deg, #e5484d 0 6px, transparent 6px 10px); }
+.viz-late { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--ink); }
+.viz-late b { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); margin-bottom: .15rem; font-size: .74rem; color: var(--ink); white-space: nowrap; }
+.viz-scale { display: flex; justify-content: space-between; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.viz-legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .78rem; color: var(--muted); }
+.viz-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.viz-legend i { display: inline-block; width: .9rem; height: .6rem; border-radius: 2px; }
+.viz-legend .k-window { background: rgba(94, 224, 160, .22); box-shadow: inset 0 0 0 2px var(--accent); }
+.viz-legend .k-fire { background: #e5484d; }
+.viz-legend .k-carry { background: repeating-linear-gradient(90deg, #e5484d 0 4px, transparent 4px 7px); }
+
+.viz-tabs { display: flex; flex-wrap: wrap; gap: 1.2rem; border-bottom: 1px solid var(--line); }
+.admin-shell .viz-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 0 .2rem; min-height: 2.6rem; font-weight: 600; }
+.admin-shell .viz-tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+.admin-shell .viz-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.viz-page .table-toolbar select { flex: 0 0 auto; width: auto; background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .5rem; color: var(--ink); }
+
+.viz-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1rem; align-items: start; }
+.viz-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; max-height: 70vh; overflow-y: auto; }
+.viz-list li { background: var(--surface); }
+.viz-empty { padding: 1rem; }
+.admin-shell .viz-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: .7rem; align-items: center; width: 100%; text-align: left; background: var(--surface); border: 0; border-radius: 0; padding: .55rem .75rem; color: var(--ink); }
+.admin-shell .viz-row:hover { background: var(--surface-2); }
+.admin-shell .viz-row.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.admin-shell .viz-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.viz-row img { width: 28px; height: 28px; object-fit: contain; }
+.viz-row-main { display: grid; gap: .1rem; min-width: 0; }
+.viz-row-main strong { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viz-row-main small { color: var(--muted); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viz-chance { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .85rem; padding: .15rem .5rem; border-radius: 999px; background: var(--surface-2); color: var(--warning); border: 1px solid var(--line); }
+.viz-chance.sure { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-dark); }
+
+.viz-detail { position: sticky; top: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem 1rem; min-width: 0; }
+.viz-detail > p.muted { margin: 0; }
+.viz-detail-body { display: grid; gap: .5rem; }
+.viz-detail-body p { margin: 0; }
+.viz-detail-body .viz-label { font-size: .75rem; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.viz-detail-head { display: flex; justify-content: space-between; gap: .75rem; align-items: center; font-size: 1.1rem; }
+.viz-conds { margin: 0; padding-left: 1.1rem; display: grid; gap: .15rem; font-size: .9rem; }
+.viz-detail .admin-map { width: 100%; }
+
+.viz-check { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .7rem 1rem; }
+.viz-check summary { cursor: pointer; font-weight: 600; }
+.viz-check[open] summary { margin-bottom: .6rem; }
+
+@media (max-width: 1000px) {
+  .viz-desk { grid-template-columns: 1fr; }
+  .viz-detail { position: static; order: -1; }
+  .viz-list { max-height: none; }
+}
+@media (max-width: 640px) {
+  .viz-zone { font-size: 0; }
+  .viz-leeway { flex: 1 1 100% !important; }
+  .viz-tabs { gap: .9rem; flex-wrap: nowrap; }
+  .admin-shell .viz-tabs button { font-size: .85rem; padding: 0; }
+}
