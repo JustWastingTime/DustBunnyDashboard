@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SkillPick } from '../api'
-import { filterPicks, firingText, kindLabel, otherConditions } from './skillPicks'
+import { filterPicks, firingText, kindLabel, markerText, otherConditions } from './skillPicks'
 
 function pick(partial: Partial<SkillPick>): SkillPick {
   return {
@@ -57,5 +57,12 @@ describe('skill picks', () => {
   it('labels effects and drops style lines from conditions', () => {
     expect(kindLabel(['current', 'accel'])).toBe('Current speed + Acceleration')
     expect(otherConditions(pick({ conditions: ['End Closer', 'Overtake another uma'] }))).toEqual(['Overtake another uma'])
+  })
+
+  it('describes activation boxes and lines', () => {
+    expect(markerText({ type: 'box', behavior: 'asap', effects: [], start: 1467, end: 2200 })).toBe('As soon as it can in 1467–2200m')
+    expect(markerText({ type: 'box', behavior: 'random', effects: [2], start: 10, end: 20 })).toBe('Random point in 10–20m (effect 2)')
+    expect(markerText({ type: 'box', behavior: 'precondition', effects: [], start: 0, end: 5 })).toBe('Precondition in 0–5m')
+    expect(markerText({ type: 'line', at: 1900 })).toBe('Fires at 1900m')
   })
 })
