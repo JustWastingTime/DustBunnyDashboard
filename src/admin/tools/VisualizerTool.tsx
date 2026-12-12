@@ -11,7 +11,9 @@ type Course = { cmNumber?: string; mapQuery?: string }
 type Focus = { kind: 'pick'; pick: SkillPick } | { kind: 'custom'; skillName?: string; skill?: unknown }
 
 const RARITY_CHIPS = ['unique', 'evo', 'rare', 'normal']
-const DEFAULT_LEEWAY = 60
+/** Window sizes in percent of course length (G, 2026-12-12). */
+const DEFAULT_WINDOWS = { target: 10, accelBefore: 5, accelAfter: 10 }
+type Windows = typeof DEFAULT_WINDOWS
 
 function message(reason: unknown) {
   return reason instanceof Error ? reason.message : String(reason)
@@ -22,7 +24,7 @@ export function VisualizerTool() {
   const [maps, setMaps] = useState<Array<{ name: string }>>([])
   const [cmNumber, setCmNumber] = useState('')
   const [mapQuery, setMapQuery] = useState('')
-  const [leeway, setLeeway] = useState(DEFAULT_LEEWAY)
+  const [windows, setWindows] = useState<Windows>(DEFAULT_WINDOWS)
   const [data, setData] = useState<SkillPicks | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -44,13 +46,13 @@ export function VisualizerTool() {
     const handle = window.setTimeout(() => {
       setLoading(true)
       setError('')
-      adminApi.skillPicks({ cmNumber, mapQuery }, leeway)
+      adminApi.skillPicks({ cmNumber, mapQuery }, windows)
         .then((payload) => { if (live) setData(payload) })
         .catch((reason) => { if (live) { setData(null); setError(message(reason)) } })
         .finally(() => { if (live) setLoading(false) })
     }, 250)
     return () => { live = false; window.clearTimeout(handle) }
-  }, [cmNumber, mapQuery, leeway])
+  }, [cmNumber, mapQuery, windows])
 
   // A recommendation is only meaningful for the course and tab it came from.
   useEffect(() => { setFocus((current) => current?.kind === 'pick' ? null : current) }, [cmNumber, mapQuery, rule])
@@ -109,12 +111,9 @@ export function VisualizerTool() {
           {maps.map((map) => <option key={map.name} value={map.name}>{map.name}</option>)}
         </select>
       </label>
-      <label className="admin-field viz-leeway">Accel leeway
-        <span className="viz-unit">
-          <input type="number" min={0} max={400} step={10} value={leeway} onChange={(event) => setLeeway(Math.max(0, Math.min(400, Number(event.target.value) || 0)))} />
-          <span>m</span>
-        </span>
-      </label>
+      <PercentField label="Target speed before" value={windows.target} onChange={(target) => setWindows((w) => ({ ...w, target }))} />
+      <PercentField label="Accel before" value={windows.accelBefore} onChange={(accelBefore) => setWindows((w) => ({ ...w, accelBefore }))} />
+      <PercentField label="Accel after" value={windows.accelAfter} onChange={(accelAfter) => setWindows((w) => ({ ...w, accelAfter }))} />
     </div>
 
     {data && timing && <div className="viz-course">
@@ -130,8 +129,8 @@ export function VisualizerTool() {
       <p className="viz-rules">
         Late race starts at <b>{timing.lateStart}m</b>.{' '}
         {rule === 'accel'
-          ? <>Acceleration and current speed skills count when they fire within {data.leeway}m of it ({Math.max(0, timing.lateStart - data.leeway)}–{Math.min(timing.length, timing.lateStart + data.leeway)}m).</>
-          : <>Target speed skills count when they fire before it and are still running when it starts. Durations here are {timing.durationScale.toFixed(1)}× longer than listed, and the uma covers about {timing.baseSpeed} m/s.</>}
+          ? <>Acceleration and current speed skills count when they fire from {pctText(data.windows.accelBefore)} of the course before it to {pctText(data.windows.accelAfter)} after it ({data.ruleWindows.accel.start}–{data.ruleWindows.accel.end}m).</>
+          : <>Target speed skills count when they fire in the {pctText(data.windows.targetBefore)} of the course before it ({data.ruleWindows.target.start}–{data.ruleWindows.target.end}m), so the boost is already running when the late race begins. Firing right at the late-race start is too late.</>}
       </p>
     </div>}
 
@@ -198,6 +197,19 @@ export function VisualizerTool() {
   </section>
 }
 
+function pctText(fraction: number) {
+  return `${Math.round(fraction * 1000) / 10}%`
+}
+
+function PercentField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  return <label className="admin-field viz-pct">{label}
+    <span className="viz-unit">
+      <input type="number" min={0} max={50} step={1} value={value} title="Percent of course length, measured from the late-race start" onChange={(event) => onChange(Math.max(0, Math.min(50, Number(event.target.value) || 0)))} />
+      <span>%</span>
+    </span>
+  </label>
+}
+
 function pct(value: number, length: number) {
   return `${Math.max(0, Math.min(100, (value / length) * 100))}%`
 }
@@ -215,7 +227,7 @@ function ticks(length: number) {
 
 function CourseBars({ data, rule, pick, markers }: { data: SkillPicks; rule: Rule; pick: SkillPick | null; markers: SkillMarker[] | null }) {
   const { length, lateStart } = data.timing
-  const window = pick?.window || (rule === 'accel' ? { start: Math.max(0, lateStart - data.leeway), end: Math.min(length, lateStart + data.leeway) } : null)
+  const window = pick?.window || data.ruleWindows[rule]
   const boxes = (markers || []).filter((marker): marker is Extract<SkillMarker, { type: 'box' }> => marker.type === 'box')
   const lines = (markers || []).filter((marker): marker is Extract<SkillMarker, { type: 'line' }> => marker.type === 'line')
   // The effect runs on from where the recommended pick fires.
