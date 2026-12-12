@@ -26,12 +26,15 @@
 .viz-seg.e-down { background: #6aa6e0; }
 .viz-lane { height: 1.9rem; background: #0c1422; box-shadow: inset 0 0 0 1px var(--line); }
 .viz-lane-empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: .75rem; color: var(--muted); }
-.viz-window { position: absolute; top: 0; bottom: 0; background: rgba(94, 224, 160, .2); box-shadow: inset 0 0 0 2px var(--accent); border-radius: 4px; }
+.viz-window-row { background: #0c1422; box-shadow: inset 0 0 0 1px var(--line); }
+.viz-window { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font-size: .66rem; font-weight: 650; color: var(--accent); background: rgba(94, 224, 160, .2); box-shadow: inset 0 0 0 2px var(--accent); border-radius: 4px; }
+.viz-window-row .viz-late { border-left-color: #f4f7fb; }
 .viz-mark { position: absolute; top: 22%; height: 56%; border-radius: 3px; box-sizing: border-box; }
 .viz-mark.b-random { background: #e5484d; }
 .viz-mark.b-asap { background: rgba(229, 72, 77, .28); border: 2px solid #e5484d; border-left-width: 5px; }
 .viz-mark.b-pre { background: repeating-linear-gradient(135deg, rgba(142, 160, 181, .55) 0 4px, transparent 4px 8px); border: 1px solid #8ea0b5; }
 .viz-tick { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #e5484d; }
+.viz-tick.viz-fire { width: 6px; margin-left: -3px; background: #ffd166; box-shadow: 0 0 0 1px #0c1016; z-index: 1; }
 .viz-carry { position: absolute; bottom: 2px; height: 4px; background: repeating-linear-gradient(90deg, #ffd166 0 6px, transparent 6px 10px); }
 .viz-late { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed #0c1016; pointer-events: none; }
 .viz-lane .viz-late { border-left-color: #f4f7fb; }
@@ -47,6 +50,7 @@
 .viz-legend .k-window { background: rgba(94, 224, 160, .2); box-shadow: inset 0 0 0 2px var(--accent); }
 .viz-legend .k-asap { background: rgba(229, 72, 77, .28); border: 2px solid #e5484d; border-left-width: 4px; }
 .viz-legend .k-random { background: #e5484d; }
+.viz-legend .k-fire { width: .4rem; background: #ffd166; }
 .viz-legend .k-pre { background: repeating-linear-gradient(135deg, rgba(142, 160, 181, .55) 0 3px, transparent 3px 6px); border: 1px solid #8ea0b5; }
 .viz-legend .k-carry { height: 4px; background: repeating-linear-gradient(90deg, #ffd166 0 4px, transparent 4px 7px); }
 .viz-focus { margin-left: auto; display: inline-flex; gap: .5rem; align-items: baseline; font-size: .85rem; color: var(--muted); }
