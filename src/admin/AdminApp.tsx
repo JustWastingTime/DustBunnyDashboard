@@ -11,6 +11,7 @@ import { SupporterEditor } from './SupporterEditor'
 import { PremiumServers } from './PremiumServers'
 import { RawAssetEditor } from './RawAssetEditor'
 import { VisualizerTool } from './tools/VisualizerTool'
+import { WheelTool } from './tools/WheelTool'
 import { QuizLibrary } from './quiz/QuizLibrary'
 import { QuizEditor } from './quiz/QuizEditor'
 import { QuizCoverage } from './quiz/QuizCoverage'
@@ -28,6 +29,7 @@ const LIBRARY = [
   ['/admin/quizzes', 'Quizzes', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3 M12 17h.01'],
   ['/admin/gamba', 'Gamba events', 'M4 8h16v10H4z M8 8V6h8v2 M9 13h6'],
   ['/admin/tools/visualizer', 'Skill visualizer', 'M4 19V5h4l2 4h10v10z'],
+  ['/admin/tools/wheel', 'Wheelspin', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 3v18 M4.2 7.5l15.6 9 M4.2 16.5l15.6-9'],
 ] as const
 
 const ADMIN = [
@@ -85,6 +87,7 @@ export function AdminApp({ path, navigate }: { path: string; navigate: (to: stri
   else if (name.startsWith('/admin/gamba/edit')) body = <GambaEventEditor eventId={key} owner={owner} navigate={go} />
   else if (name.startsWith('/admin/gamba')) body = <GambaEventList owner={owner} navigate={go} />
   else if (name.startsWith('/admin/tools/visualizer')) body = <VisualizerTool />
+  else if (name.startsWith('/admin/tools/wheel')) body = <WheelTool />
   else if (name.startsWith('/admin/premium')) body = <PremiumServers owner={owner} />
   else if (name.startsWith('/admin/clubs')) body = <ClubsOverview owner={owner} />
   else if (name.startsWith('/admin/assets')) body = <RawAssetEditor owner={owner} asset={key} navigate={go} />
