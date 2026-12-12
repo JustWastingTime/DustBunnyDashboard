@@ -124,10 +124,24 @@ export type SkillPick = {
   conditions: string[]
   styles: string[]
 }
+export type CourseRow = { start: number; end: number; label: string }
+export type SkillMarker =
+  | { type: 'box'; behavior: string; effects: number[]; start: number; end: number }
+  | { type: 'line'; at: number }
+export type SkillMarkers = {
+  label: string
+  skill: { name: string; rarity: string; category: string; description: string; effects: Array<{ description: string; inherited: string; conditions: string[] }> }
+  shouldShowChart: boolean
+  doesNotWork: boolean
+  reasons: string[]
+  markers: SkillMarker[]
+}
 export type SkillPicks = {
   label: string
   track: Record<string, string> | null
-  zones: Array<{ start: number; end: number; label: string }>
+  zones: CourseRow[]
+  layout: CourseRow[]
+  elevation: Array<CourseRow & { type: string }>
   timing: { length: number; lateStart: number; lastSpurtStart: number | null; baseSpeed: number; durationScale: number }
   leeway: number
   considered: number
@@ -169,6 +183,8 @@ export const adminApi = {
     else if (course.cmNumber) query.set('cm', course.cmNumber)
     return adminFetch<SkillPicks>(`/api/admin/public/tools/skill-recommendations?${query}`)
   },
+  skillMarkers: (body: { skill?: unknown; skillName?: string; cmNumber?: string; mapQuery?: string }) =>
+    adminFetch<SkillMarkers>('/api/admin/public/tools/skill-markers', { method: 'POST', body: JSON.stringify(body) }),
   premium: () => adminFetch<{ guilds: PremiumGuild[] }>('/api/admin/premium'),
   setPremium: (guildId: string, body: { enabled?: boolean; note?: string; endsAt?: string | null; extendMonth?: boolean }) =>
     adminFetch<{ guildId: string; premium: boolean; note: string; endsAt: string | null }>(`/api/admin/premium/${guildId}`, { method: 'PUT', body: JSON.stringify(body) }),

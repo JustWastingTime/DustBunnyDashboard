@@ -1,4 +1,4 @@
-import type { Firing, SkillPick } from '../api'
+import type { Firing, SkillMarker, SkillPick } from '../api'
 
 export const STYLES = ['Front Runner', 'Pace Chaser', 'Late Surger', 'End Closer'] as const
 
@@ -54,4 +54,14 @@ export function rarityLabel(rarity: string) {
   if (rarity === 'evo') return 'Evolved'
   if (rarity === 'unique') return 'Unique'
   return rarity || 'Skill'
+}
+
+/** One activation box or line, in words, for the course bars' tooltips and the detail panel. */
+export function markerText(marker: SkillMarker, showEffect = true) {
+  if (marker.type === 'line') return `Fires at ${meters(marker.at)}`
+  const range = `${Math.round(marker.start)}–${meters(marker.end)}`
+  const effect = showEffect && marker.effects.length ? ` (effect ${marker.effects.join(', ')})` : ''
+  if (marker.behavior === 'random') return `Random point in ${range}${effect}`
+  if (marker.behavior === 'precondition') return `Precondition in ${range}${effect}`
+  return `As soon as it can in ${range}${effect}`
 }
