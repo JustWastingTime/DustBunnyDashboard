@@ -220,6 +220,7 @@ function CourseBars({ data, rule, pick, markers }: { data: SkillPicks; rule: Rul
   const lines = (markers || []).filter((marker): marker is Extract<SkillMarker, { type: 'line' }> => marker.type === 'line')
   // The effect runs on from where the recommended pick fires.
   const carryFrom = pick?.firing.mode === 'point' ? pick.firing.at : null
+  const windowLabel = rule === 'accel' ? 'Accel window' : 'Target speed window'
   const hasPre = boxes.some((box) => box.behavior === 'precondition')
   const hasRandom = boxes.some((box) => box.behavior === 'random')
   const hasAsap = boxes.some((box) => box.behavior !== 'random' && box.behavior !== 'precondition') || lines.length > 0
@@ -245,13 +246,18 @@ function CourseBars({ data, rule, pick, markers }: { data: SkillPicks; rule: Rul
       {data.elevation.filter((row) => row.type !== 'flat').map((row) => <span key={`${row.type}-${row.start}`} className={`viz-seg e-${row.type === 'uphill' ? 'up' : 'down'}`} style={span(row.start, row.end, length)} title={`${row.label} · ${row.start}–${row.end}m`}>{row.type === 'uphill' ? 'Up' : 'Down'}</span>)}
       {late}
     </div>
+    <span className="viz-bar-label">Window</span>
+    <div className="viz-bar viz-bar-thin viz-window-row">
+      {window && <span className="viz-window" style={span(window.start, window.end, length)} title={`${windowLabel} ${Math.round(window.start)}–${Math.round(window.end)}m`} />}
+      {late}
+    </div>
     <span className="viz-bar-label">Skill</span>
     <div className="viz-bar viz-lane">
-      {window && <span className="viz-window" style={span(window.start, window.end, length)} title={`Window ${Math.round(window.start)}–${Math.round(window.end)}m`} />}
       {boxes.map((box) => <span key={`${box.behavior}-${box.start}-${box.effects.join()}`} className={`viz-mark b-${box.behavior === 'random' ? 'random' : box.behavior === 'precondition' ? 'pre' : 'asap'}`} style={span(box.start, box.end, length)} title={markerText(box)} />)}
       {lines.map((line) => <span key={`line-${line.at}`} className="viz-tick" style={{ left: pct(line.at, length) }} title={markerText(line)} />)}
+      {carryFrom != null && <span className="viz-tick viz-fire" style={{ left: pct(carryFrom, length) }} title={`Fires at ${carryFrom}m`} />}
       {carryFrom != null && pick && <span className="viz-carry" style={span(carryFrom, Math.min(length, carryFrom + pick.span), length)} title={`Effect running for about ${pick.span}m`} />}
-      {!markers && !window && <span className="viz-lane-empty">Click a skill to show it here</span>}
+      {!markers && <span className="viz-lane-empty">Click a skill to show it here</span>}
       {late}
     </div>
     <span />
@@ -262,7 +268,8 @@ function CourseBars({ data, rule, pick, markers }: { data: SkillPicks; rule: Rul
     </div>
     <span />
     <div className="viz-legend">
-      {window && <span><i className="k-window" />{rule === 'accel' ? 'Good window' : 'Fires here and still running at late race'}</span>}
+      {window && <span><i className="k-window" />{rule === 'accel' ? 'Where an accel skill should fire' : 'Where a target speed skill should fire to still be running at late race'}</span>}
+      {carryFrom != null && <span><i className="k-fire" />Fires here</span>}
       {hasAsap && <span><i className="k-asap" />Fires as soon as it can</span>}
       {hasRandom && <span><i className="k-random" />Fires at a random point</span>}
       {hasPre && <span><i className="k-pre" />Precondition</span>}
