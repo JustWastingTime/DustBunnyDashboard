@@ -446,3 +446,31 @@ details.collapsible { display: block; }
 @media (prefers-reduced-motion: reduce) {
   .wheel-spinner { transition-timing-function: ease-out; }
 }
+
+/* Tourneys (shared .tny-* layout lives in App.css; these make it fit the dark admin shell) */
+.admin-shell .tny-list-panel, .admin-shell .tny-editor { background: var(--surface); border-color: var(--line); box-shadow: none; border-radius: 12px; }
+.admin-shell .tny-list-panel h1 { font-size: 1.4rem; margin: 0 0 .4rem; }
+.admin-shell .tny-editor-head h1 { font-size: 1.3rem; margin: .35rem 0 0; }
+.admin-shell .tny-section input, .admin-shell .tny-section select, .admin-shell .tny-section textarea {
+  background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: .4rem .55rem; color: var(--ink);
+}
+.admin-shell .tny-section input[type="checkbox"] { padding: 0; }
+.admin-shell .tny-category { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+.admin-shell .tny-section input.tny-category-name { background: transparent; border-color: transparent; color: var(--accent); }
+.admin-shell .tny-team { background: var(--surface-2); }
+.admin-shell .tny-team.place-1 { border-left-color: #d9a326; background: #2a2616; }
+.admin-shell .tny-team.place-2 { border-left-color: #a3b0bd; background: #212833; }
+.admin-shell .tny-team.place-3 { border-left-color: #c47a45; background: #2b2018; }
+.admin-shell .tny-players li { background: #17352c; color: var(--ink); }
+.admin-shell .tny-players li.unlinked { background: #3a3218; }
+.admin-shell .tny-card { background: var(--surface-2); color: var(--ink); text-align: left; }
+.admin-shell .tny-phase { background: var(--page); }
+.admin-shell .tny-phase.live { background: #17352c; color: var(--accent); }
+.admin-shell .tny-phase.upcoming { background: #16283d; color: #8cc4ff; }
+.admin-shell .tny-save { background: var(--surface); }
+.admin-shell .tny-editor .notice, .admin-shell .tny-list-panel .notice { background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); }
+.admin-shell .tny-editor .notice.error, .admin-shell .tny-list-panel .notice.error { background: #3a1d1d; border-color: #6b3434; color: var(--danger); }
+.admin-shell .tny-editor .switch-row { background: var(--surface-2); border-color: var(--line); }
+.admin-shell .tny-editor .switch-row strong { color: var(--ink); }
+.admin-shell .tny-editor .link-button { color: var(--accent); background: none; border: 0; }
+.admin-shell .tny-remove { width: 34px; height: 36px; padding: 0; }
