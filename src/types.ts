@@ -303,6 +303,8 @@ export type Tourney = {
   short: string
   description: string
   link: string
+  /** Discord invite to the hosting server, shown as a Join button on /tourney. */
+  invite?: string
   finished: boolean
   races: TourneyRace[]
   stages: TourneyStage[]

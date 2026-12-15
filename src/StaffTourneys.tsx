@@ -13,7 +13,7 @@ const PLACE_LABEL = { 1: '1st', 2: '2nd', 3: '3rd' } as const
 const PHASE_LABEL = { upcoming: 'Upcoming', live: 'Live', finished: 'Finished' } as const
 
 const blankRace = (label = ''): TourneyRace => ({ label, rounds: '', course: '', season: '', weather: '', ground: '', notes: '' })
-const blankTourney = (): Tourney => ({ name: '', short: '', description: '', link: '', finished: false, races: [], stages: [], teams: [] })
+const blankTourney = (): Tourney => ({ name: '', short: '', description: '', link: '', invite: '', finished: false, races: [], stages: [], teams: [] })
 
 /** unix seconds -> the value a datetime-local input wants, in the viewer's time zone. */
 function toLocalInput(sec: number | null) {
@@ -107,7 +107,7 @@ export function StaffTourneys({ members }: { members: TourneyMember[] }) {
       <div className="section-heading">
         <div>
           <h2>Tourneys</h2>
-          <p>Tourneys this server hosts: the maps and their conditions, stage dates and teams. Anyone can see one with <code>/tourney</code>, and its maps show up in <code>/map</code>. When a tourney is over, everyone on a team gets a badge on <code>/profile</code>: a gold, silver or bronze rosette for the top 3 teams, a pin for taking part.</p>
+          <p>Tourneys this server hosts: the maps and their conditions, stage dates and teams. Anyone can see one with <code>/tourney</code>, which shows the dates, player count and podium, with every map in its dropdown. The maps also show up in <code>/map</code>. When a tourney is over, everyone on a team gets a badge on <code>/profile</code>: a gold, silver or bronze rosette for the top 3 teams, a pin for taking part.</p>
         </div>
         <button type="button" className="primary tny-new" onClick={() => open(null)}>New tourney</button>
       </div>
@@ -206,10 +206,16 @@ function TourneyEditor({ draft, setDraft, data, members, busy, message, onSave, 
       <label>Description
         <textarea value={draft.description} maxLength={500} rows={2} placeholder="Rules, format, who can join…" onChange={(e) => patch({ description: e.target.value })} />
       </label>
-      <label>Link (optional)
-        <input value={draft.link} type="url" placeholder="https://…" onChange={(e) => patch({ link: e.target.value })} />
-        <small>Rules doc or sign-up page. The /tourney title links to it.</small>
-      </label>
+      <div className="tny-grid tny-links">
+        <label>Server invite (optional)
+          <input value={draft.invite ?? ''} placeholder="https://discord.gg/…" onChange={(e) => patch({ invite: e.target.value })} />
+          <small>/tourney shows a Join the server button.</small>
+        </label>
+        <label>Rules or info link (optional)
+          <input value={draft.link} type="url" placeholder="https://…" onChange={(e) => patch({ link: e.target.value })} />
+          <small>Rules doc or sign-up page, shown as a Rules and info button.</small>
+        </label>
+      </div>
     </fieldset>
 
     <fieldset className="tny-section">
