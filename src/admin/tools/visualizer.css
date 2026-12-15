@@ -61,11 +61,15 @@
 .viz-effect { display: grid; gap: .3rem; padding-top: .4rem; border-top: 1px solid var(--line); }
 
 .viz-pickers { display: grid; gap: .6rem; }
-.viz-picker .icon-button { height: 2.5rem; width: 2.5rem; }
+.viz-picker { display: flex; align-items: flex-start; gap: .75rem; }
+.viz-picker-rows { flex: 1 1 auto; min-width: 0; display: grid; gap: .5rem; }
+.viz-picker-hint { flex: 1 1 16rem; margin: 0; align-self: center; padding-top: 1.3rem; font-size: .9rem; }
+.viz-picker .icon-button { height: 2.5rem; width: 2.5rem; margin-top: 1.3rem; flex: 0 0 auto; }
+.viz-conditions { font-size: .78rem; font-weight: 650; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: .05rem .55rem; }
 .viz-picker-foot { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
 .viz-picker-foot .add-row { height: 2.5rem; padding: 0 .9rem; }
 .viz-num { display: inline-grid; place-items: center; flex: 0 0 auto; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); font-size: .78rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-.viz-picker > .viz-num { align-self: center; margin-top: 1.3rem; }
+.viz-picker > .viz-num { margin-top: 2.05rem; }
 .viz-course-head .viz-num { align-self: center; }
 .viz-verdict { margin-left: auto; font-size: .8rem; font-weight: 650; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--line); color: var(--warning); background: var(--surface-2); }
 .viz-verdict.sure { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-dark); }
@@ -127,10 +131,8 @@
   .viz-bar-label { font-size: .6rem; }
   .viz-scale span:not(:first-child):not(:last-child) { display: none; }
   .viz-pct { flex: 1 1 30% !important; }
-  .viz-picker { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem .6rem; }
-  .viz-picker > .admin-field { grid-column: 2; }
-  .viz-picker > .viz-num { grid-column: 1; grid-row: 1 / span 2; margin-top: 0; }
-  .viz-picker > .icon-button { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+  .viz-picker { gap: .5rem; }
+  .viz-picker-hint { padding-top: 0; }
   .viz-m { display: none; }
   .viz-verdict { margin-left: 0; }
   .viz-tabs { gap: .9rem; flex-wrap: nowrap; }

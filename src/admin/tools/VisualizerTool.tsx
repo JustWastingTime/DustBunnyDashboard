@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { adminApi, type SkillMarker, type SkillMarkers, type SkillPick, type SkillPicks } from '../api'
+import { adminApi, type CatalogMap, type CourseCatalog, type CourseQuery, type SkillMarker, type SkillMarkers, type SkillPick, type SkillPicks } from '../api'
 import { skillIcon } from '../icons'
 import { SkillField, SkillTip } from '../SkillTip'
 import './visualizer.css'
@@ -7,7 +7,15 @@ import { STYLES, combinePicks, filterPicks, firingText, kindLabel, markerText, o
 import { slopeProfile } from '../lib/elevation'
 
 type Rule = SkillPick['rule']
-type CourseChoice = { id: number; cmNumber: string; mapQuery: string }
+/** Where a course comes from (G, 2026-12-15): Champions Meet, League of Heroes, a tourney race or any course. */
+type EventKind = 'cm' | 'loh' | 'tourney' | 'custom'
+type CourseChoice = { id: number; event: EventKind; cmNumber: string; lohNumber: string; tourneyId: string; raceKey: string; mapQuery: string }
+const EVENTS: Array<{ value: EventKind; label: string }> = [
+  { value: 'cm', label: 'Champions Meet' },
+  { value: 'loh', label: 'League of Heroes' },
+  { value: 'tourney', label: 'Tourney' },
+  { value: 'custom', label: 'Custom' },
+]
 /** What the bars are showing: a recommended skill, or any skill typed into "Check any skill". */
 type Focus = { kind: 'pick'; skill: string } | { kind: 'custom'; skillName?: string; skill?: unknown }
 type Loaded<T> = { data?: T; error?: string }
@@ -30,12 +38,47 @@ function message(reason: unknown) {
   return reason instanceof Error ? reason.message : String(reason)
 }
 
-function courseKey(course: CourseChoice) {
-  return course.mapQuery ? `map:${course.mapQuery}` : `cm:${course.cmNumber}`
+function courseParams(course: CourseChoice): CourseQuery {
+  if (course.event === 'loh') return { lohNumber: course.lohNumber || undefined }
+  if (course.event === 'tourney') return { raceKey: course.raceKey || undefined }
+  if (course.event === 'custom') return { mapQuery: course.mapQuery || undefined }
+  return { cmNumber: course.cmNumber || undefined }
 }
 
-function courseParams(course: CourseChoice) {
-  return course.mapQuery ? { mapQuery: course.mapQuery } : { cmNumber: course.cmNumber || undefined }
+function courseKey(course: CourseChoice) {
+  const params = courseParams(course)
+  if (params.lohNumber) return `loh:${params.lohNumber}`
+  if (params.raceKey) return `race:${params.raceKey}`
+  if (params.mapQuery) return `map:${params.mapQuery}`
+  return `cm:${params.cmNumber || ''}`
+}
+
+/** A Tourney or Custom pick that hasn't got as far as a course yet loads nothing. */
+function courseReady(course: CourseChoice) {
+  if (course.event === 'tourney') return Boolean(course.raceKey)
+  if (course.event === 'custom') return Boolean(course.mapQuery)
+  return course.event !== 'loh' || Boolean(course.lohNumber)
+}
+
+function meters(value?: string) {
+  return Number(String(value || '').replace(/\D/g, '')) || 0
+}
+
+/** "Kyoto 1600m (outer) (clockwise)" at Kyoto reads "1600m (outer, clockwise)". */
+function distanceLabel(map: CatalogMap) {
+  const shape = [...map.name.matchAll(/\(([^)]*)\)/g)].map((match) => match[1].trim()).filter(Boolean)
+  const length = map.distance_meters || map.name.match(/\d+m/)?.[0] || map.name
+  return `${length}${shape.length ? ` (${shape.join(', ')})` : ''}`
+}
+
+/** Shortest first; at the same length turf before dirt. */
+function byLength(a: CatalogMap, b: CatalogMap) {
+  const dirt = (map: CatalogMap) => Number(/dirt/i.test(map.terrain || map.name))
+  return meters(a.distance_meters) - meters(b.distance_meters) || dirt(a) - dirt(b) || a.name.localeCompare(b.name)
+}
+
+function newCourse(): CourseChoice {
+  return { id: nextCourseId++, event: 'cm', cmNumber: '', lohNumber: '', tourneyId: '', raceKey: '', mapQuery: '' }
 }
 
 function focusBody(focus: Focus) {
@@ -46,9 +89,8 @@ function focusBody(focus: Focus) {
 let nextCourseId = 1
 
 export function VisualizerTool() {
-  const [meets, setMeets] = useState<Array<{ number: string; name: string }>>([])
-  const [maps, setMaps] = useState<Array<{ name: string }>>([])
-  const [courses, setCourses] = useState<CourseChoice[]>(() => [{ id: nextCourseId++, cmNumber: '', mapQuery: '' }])
+  const [catalog, setCatalog] = useState<CourseCatalog>({ maps: [], meets: [], lohs: [], tourneys: [] })
+  const [courses, setCourses] = useState<CourseChoice[]>(() => [newCourse()])
   const [windows, setWindows] = useState<Windows>(DEFAULT_WINDOWS)
   const [results, setResults] = useState<Record<string, Loaded<SkillPicks>>>({})
   const [catalogError, setCatalogError] = useState('')
@@ -62,17 +104,17 @@ export function VisualizerTool() {
   const [markerCache, setMarkerCache] = useState<Record<string, Loaded<SkillMarkers>>>({})
 
   useEffect(() => {
-    adminApi.catalog().then((payload) => { setMeets(payload.meets); setMaps(payload.maps) }).catch((reason) => setCatalogError(message(reason)))
+    adminApi.catalog().then(setCatalog).catch((reason) => setCatalogError(message(reason)))
   }, [])
 
   const windowsKey = `${windows.target}/${windows.accelBefore}/${windows.accelAfter}`
   const resultKey = (course: CourseChoice) => `${courseKey(course)}|${windowsKey}`
-  const wantedKeys = [...new Set(courses.map(resultKey))]
+  const wantedKeys = [...new Set(courses.filter(courseReady).map(resultKey))]
   const wanted = wantedKeys.join('\n')
 
   // Load each course's recommendations once per course and window setting.
   useEffect(() => {
-    const missing = [...new Map(courses.filter((course) => !results[resultKey(course)]).map((course) => [resultKey(course), course])).values()]
+    const missing = [...new Map(courses.filter((course) => courseReady(course) && !results[resultKey(course)]).map((course) => [resultKey(course), course])).values()]
     if (!missing.length) return
     const handle = window.setTimeout(() => {
       for (const course of missing) {
@@ -89,8 +131,8 @@ export function VisualizerTool() {
   }, [wanted])
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const loaded = useMemo(() => courses.map((course) => results[resultKey(course)] || {}), [courses, results, windowsKey])
-  const loading = loaded.some((entry) => !entry.data && !entry.error)
+  const loaded = useMemo(() => courses.map((course) => courseReady(course) ? results[resultKey(course)] || {} : {}), [courses, results, windowsKey])
+  const loading = courses.some((course, index) => courseReady(course) && !loaded[index].data && !loaded[index].error)
   const multi = courses.length > 1
 
   // A recommendation is only meaningful for the tab it came from.
@@ -104,6 +146,7 @@ export function VisualizerTool() {
   useEffect(() => {
     if (!focus) return
     for (const course of courses) {
+      if (!courseReady(course)) continue
       const key = markerKey(course)
       if (markerCache[key]) continue
       setMarkerCache((current) => ({ ...current, [key]: {} }))
@@ -139,26 +182,17 @@ export function VisualizerTool() {
     {errors.map((text) => <p key={text} className="notice error">{text}</p>)}
 
     <div className="viz-pickers">
-      {courses.map((course, index) => <div key={course.id} className="preview-controls viz-picker">
-        {multi && <span className="viz-num" aria-hidden="true">{index + 1}</span>}
-        <label className="admin-field">Champions Meet
-          <select value={course.cmNumber} disabled={Boolean(course.mapQuery)} onChange={(event) => updateCourse(course.id, { cmNumber: event.target.value })}>
-            <option value="">Next meet</option>
-            {meets.map((meet) => <option key={meet.number} value={meet.number}>{meet.number} — {meet.name}</option>)}
-          </select>
-        </label>
-        <label className="admin-field">Course
-          <select value={course.mapQuery} onChange={(event) => updateCourse(course.id, { mapQuery: event.target.value })}>
-            <option value="">Use Champions Meet</option>
-            {maps.map((map) => <option key={map.name} value={map.name}>{map.name}</option>)}
-          </select>
-        </label>
-        {multi && <button type="button" className="icon-button" aria-label={`Remove course ${index + 1}`} title="Remove course" onClick={() => setCourses((list) => list.filter((item) => item.id !== course.id))}>
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-        </button>}
-      </div>)}
+      {courses.map((course, index) => <CoursePicker
+        key={course.id}
+        course={course}
+        number={multi ? index + 1 : 0}
+        catalog={catalog}
+        shownMap={loaded[index].data?.mapId || ''}
+        onChange={(patch) => updateCourse(course.id, patch)}
+        onRemove={multi ? () => setCourses((list) => list.filter((item) => item.id !== course.id)) : undefined}
+      />)}
       <div className="viz-picker-foot">
-        {courses.length < MAX_COURSES && <button type="button" className="add-row" onClick={() => setCourses((list) => [...list, { id: nextCourseId++, cmNumber: '', mapQuery: '' }])}>+ Add course</button>}
+        {courses.length < MAX_COURSES && <button type="button" className="add-row" onClick={() => setCourses((list) => [...list, newCourse()])}>+ Add course</button>}
         <PercentField label="Target speed before" value={windows.target} onChange={(target) => setWindows((w) => ({ ...w, target }))} />
         <PercentField label="Accel & current before" value={windows.accelBefore} onChange={(accelBefore) => setWindows((w) => ({ ...w, accelBefore }))} />
         <PercentField label="Accel & current after" value={windows.accelAfter} onChange={(accelAfter) => setWindows((w) => ({ ...w, accelAfter }))} />
@@ -181,6 +215,7 @@ export function VisualizerTool() {
           {multi && <span className="viz-num">{index + 1}</span>}
           <strong>{data.label}</strong>
           <span className="muted">{[data.track?.distance_meters || `${data.timing.length}m`, data.track?.terrain, data.track?.distance_type, data.track?.direction].filter(Boolean).join(' · ')}</span>
+          {[data.track?.season, data.track?.weather, data.track?.ground].some(Boolean) && <span className="viz-conditions">{[data.track?.season, data.track?.weather, data.track?.ground].filter(Boolean).join(' · ')}</span>}
           {multi && focus?.kind === 'pick' && <span className={`viz-verdict${coursePick ? (coursePick.chance === 100 ? ' sure' : coursePick.chance > 0 ? '' : ' maybe') : ' miss'}`}>
             {coursePick ? (coursePick.chance > 0 ? `In window ${coursePick.chance}%` : 'Only if it fires late') : 'Misses the window'}
           </span>}
@@ -289,6 +324,109 @@ function RuleText({ data, rule, compact }: { data: SkillPicks; rule: Rule; compa
 
 function pctText(fraction: number) {
   return `${Math.round(fraction * 1000) / 10}%`
+}
+
+/**
+ * One course pick. The first dropdown is the event, the second picks which meet, League of
+ * Heroes or tourney. Tourney and Custom get a second row to narrow it to a racecourse and
+ * distance: a tourney's own races, or any course in maps.json.
+ */
+function CoursePicker({ course, number, catalog, shownMap, onChange, onRemove }: {
+  course: CourseChoice
+  number: number
+  catalog: CourseCatalog
+  /** The course currently on screen, so switching to Custom starts there. */
+  shownMap: string
+  onChange: (patch: Partial<CourseChoice>) => void
+  onRemove?: () => void
+}) {
+  const lohs = catalog.lohs || []
+  const tourneys = catalog.tourneys || []
+  const tourney = tourneys.find((item) => item.id === course.tourneyId) || null
+  const race = tourney?.races.find((item) => item.key === course.raceKey) || null
+  const customMap = catalog.maps.find((map) => map.name === course.mapQuery) || null
+
+  const racetracks = course.event === 'tourney'
+    ? [...new Set((tourney?.races || []).map((item) => item.racetrack))]
+    : [...new Set(catalog.maps.map((map) => map.racetrack || '').filter(Boolean))].sort((a, b) => a.localeCompare(b))
+  const racetrack = course.event === 'tourney' ? race?.racetrack || '' : customMap?.racetrack || ''
+  const tourneyRaces = (tourney?.races || []).filter((item) => item.racetrack === racetrack)
+  const trackMaps = catalog.maps.filter((map) => map.racetrack === racetrack).sort(byLength)
+
+  const pickTourney = (id: string) => onChange({ tourneyId: id, raceKey: tourneys.find((item) => item.id === id)?.races[0]?.key || '' })
+  const pickEvent = (event: EventKind) => {
+    if (event === 'loh') return onChange({ event, lohNumber: course.lohNumber || lohs[0]?.number || '' })
+    if (event === 'tourney') {
+      if (course.tourneyId && tourney) return onChange({ event })
+      const first = tourneys[0]
+      return onChange({ event, tourneyId: first?.id || '', raceKey: first?.races[0]?.key || '' })
+    }
+    if (event === 'custom' && !course.mapQuery) {
+      const start = catalog.maps.find((map) => map.name === shownMap) || [...catalog.maps].sort((a, b) => (a.racetrack || '').localeCompare(b.racetrack || '') || byLength(a, b))[0]
+      return onChange({ event, mapQuery: start?.name || '' })
+    }
+    onChange({ event })
+  }
+  const pickRacetrack = (name: string) => {
+    if (course.event === 'tourney') onChange({ raceKey: (tourney?.races || []).find((item) => item.racetrack === name)?.key || '' })
+    else onChange({ mapQuery: catalog.maps.filter((map) => map.racetrack === name).sort(byLength)[0]?.name || '' })
+  }
+
+  const more = course.event === 'tourney' || course.event === 'custom'
+  return <div className="viz-picker">
+    {number > 0 && <span className="viz-num" aria-hidden="true">{number}</span>}
+    <div className="viz-picker-rows">
+      <div className="preview-controls viz-picker-row">
+        <label className="admin-field">Event
+          <select value={course.event} onChange={(event) => pickEvent(event.target.value as EventKind)}>
+            {EVENTS.map((item) => <option key={item.value} value={item.value} disabled={(item.value === 'loh' && !lohs.length) || (item.value === 'tourney' && !tourneys.length)}>
+              {item.label}{item.value === 'tourney' && !tourneys.length ? ' (none yet)' : ''}
+            </option>)}
+          </select>
+        </label>
+        {course.event === 'cm' && <label className="admin-field">Champions Meet
+          <select value={course.cmNumber} onChange={(event) => onChange({ cmNumber: event.target.value })}>
+            <option value="">Next meet</option>
+            {catalog.meets.map((meet) => <option key={meet.number} value={meet.number}>{meet.number} — {meet.name}</option>)}
+          </select>
+        </label>}
+        {course.event === 'loh' && <label className="admin-field">League of Heroes
+          <select value={course.lohNumber} onChange={(event) => onChange({ lohNumber: event.target.value })}>
+            {lohs.map((loh) => <option key={loh.number} value={loh.number}>{loh.number} — {loh.course || loh.name}</option>)}
+          </select>
+        </label>}
+        {course.event === 'tourney' && <label className="admin-field">Tourney
+          <select value={course.tourneyId} onChange={(event) => pickTourney(event.target.value)}>
+            {!tourney && <option value="">Pick a tourney</option>}
+            {tourneys.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>}
+        {course.event === 'custom' && <p className="muted viz-picker-hint">Pick any racecourse and distance.</p>}
+      </div>
+      {more && <div className="preview-controls viz-picker-row">
+        <label className="admin-field">Racecourse
+          <select value={racetrack} onChange={(event) => pickRacetrack(event.target.value)}>
+            {!racetrack && <option value="">Pick a racecourse</option>}
+            {racetracks.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
+        {course.event === 'tourney'
+          ? <label className="admin-field">Distance
+            <select value={course.raceKey} onChange={(event) => onChange({ raceKey: event.target.value })} disabled={!tourneyRaces.length}>
+              {tourneyRaces.map((item) => <option key={item.key} value={item.key}>{item.distance} — {item.label}{item.conditions ? ` · ${item.conditions}` : ''}</option>)}
+            </select>
+          </label>
+          : <label className="admin-field">Distance
+            <select value={course.mapQuery} onChange={(event) => onChange({ mapQuery: event.target.value })} disabled={!trackMaps.length}>
+              {trackMaps.map((map) => <option key={map.name} value={map.name}>{distanceLabel(map)}</option>)}
+            </select>
+          </label>}
+      </div>}
+    </div>
+    {onRemove && <button type="button" className="icon-button" aria-label={`Remove course ${number}`} title="Remove course" onClick={onRemove}>
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+    </button>}
+  </div>
 }
 
 function PercentField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
