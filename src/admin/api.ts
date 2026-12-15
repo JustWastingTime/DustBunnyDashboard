@@ -127,6 +127,22 @@ export type SkillPick = {
   styles: string[]
 }
 export type CourseRow = { start: number; end: number; label: string }
+/** What a skill does, for the visualizer's All and Recovery tabs. */
+export type SkillType = 'accel' | 'current' | 'target' | 'recovery' | 'debuff' | 'other'
+/** A skill that works on the course, listed without a % (All and Recovery tabs). */
+export type BrowseSkill = {
+  skill: string
+  rarity: string
+  category: string
+  gametoraId: string | null
+  horse: string | null
+  types: SkillType[]
+  firing: Firing
+  description: string
+  inherited: string
+  conditions: string[]
+  styles: string[]
+}
 /** One course for the skill tools: a Champions Meet, League of Heroes, tourney race or bare maps.json course. */
 export type CourseQuery = { cmNumber?: string; mapQuery?: string; lohNumber?: string; raceKey?: string }
 export type CatalogMap = { name: string; cid?: string | null; racetrack?: string; distance_meters?: string; terrain?: string }
@@ -168,6 +184,8 @@ export type SkillPicks = {
   ruleWindows: Record<'accel' | 'current' | 'target', { start: number; end: number }>
   considered: number
   notOnCourse: number
+  /** Every skill that works on this course, sorted by where it fires (older bots leave it out). */
+  browse?: BrowseSkill[]
   recommendations: SkillPick[]
 }
 
