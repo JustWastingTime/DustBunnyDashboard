@@ -159,6 +159,11 @@ export const api = {
     request(`/api/applicants?umaId=${encodeURIComponent(umaId)}`, { method: 'PATCH', body: JSON.stringify(body) }),
   staffDeleteApplicant: (umaId: string) =>
     request<void>(`/api/applicants?umaId=${encodeURIComponent(umaId)}`, { method: 'DELETE' }),
+  staffTourneys: () => request<import('./types').TourneyPayload>('/api/tourneys'),
+  staffSaveTourney: (tourney: import('./types').Tourney) =>
+    request<import('./types').TourneyPayload>('/api/tourneys', { method: 'PUT', body: JSON.stringify({ tourney }) }),
+  staffDeleteTourney: (id: string) =>
+    request<import('./types').TourneyPayload>(`/api/tourneys?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
   staffBlacklist: () => request<{ entries: import('./types').BlacklistEntry[]; user: SessionUser }>('/api/blacklist'),
   staffAddBlacklist: (body: unknown) =>
     request<import('./types').BlacklistEntry>('/api/blacklist', { method: 'POST', body: JSON.stringify(body) }),

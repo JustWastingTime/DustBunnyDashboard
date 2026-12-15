@@ -7,6 +7,7 @@ import {
 import { api } from './api'
 import { assessMember } from './assess'
 import { MemberProfileModal } from './MemberProfile'
+import { StaffTourneys, type TourneyMember } from './StaffTourneys'
 import type { Applicant, Assignment, Band, BirthdayMember, BirthdayPayload, BlacklistEntry, Club, ClubPostingPatch, DashboardState, DiscordChannel, LeaderboardFormat, Member, MemberDirectoryRow, PublicData, Status } from './types'
 import { site, applyRuntimeSite } from './site'
 import { applySiteTheme, THEMES } from './themes'
@@ -2800,7 +2801,7 @@ function StaffBlacklist({
 function StaffPage() {
   const [auth, setAuth] = useState<'loading' | 'guest' | 'user'>('loading')
   const [userLabel, setUserLabel] = useState('')
-  const [tab, setTab] = useState<'overview' | 'applicants' | 'planner' | 'blacklist' | 'settings'>('applicants')
+  const [tab, setTab] = useState<'overview' | 'applicants' | 'planner' | 'blacklist' | 'tourneys' | 'settings'>('applicants')
   const [dashboard, setDashboard] = useState<PublicData | null>(null)
   const [applicants, setApplicants] = useState<Applicant[]>([])
   const [clubs, setClubs] = useState<Club[]>([])
@@ -2906,6 +2907,14 @@ function StaffPage() {
       discordId: discordByUma.get(member.umaId) || member.discordId || null,
     })),
   )
+  // Everyone staff can put on a tourney team: current members first, then former ones.
+  const clubNames = new Map((dashboard?.clubs || []).map((club) => [club.circleId, club.name]))
+  const tourneyMembers: TourneyMember[] = [
+    ...members.map((m) => ({ umaId: m.umaId, ign: m.ign, discordId: m.discordId || null, clubName: (m.circleId && clubNames.get(m.circleId)) || null })),
+    ...directory
+      .filter((row) => !members.some((m) => m.umaId === row.umaId))
+      .map((row) => ({ umaId: row.umaId, ign: row.ign, discordId: row.discordId, clubName: row.status === 'former' ? 'Former member' : null })),
+  ]
   const saveMemberDiscord = async (umaId: string, discordId: string | null) => {
     const saved = await api.staffSaveMemberLink(umaId, discordId)
     setMemberLinks((current) => {
@@ -2942,7 +2951,7 @@ function StaffPage() {
     </Header>
     {error && <p className="notice error">{error}</p>}
     <nav className="tabs" aria-label="Staff sections">
-      {(['overview', 'applicants', 'planner', 'blacklist', 'settings'] as const).map((item) => (
+      {(['overview', 'applicants', 'planner', 'blacklist', 'tourneys', 'settings'] as const).map((item) => (
         <button type="button" key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{item}</button>
       ))}
     </nav>
@@ -2992,6 +3001,7 @@ function StaffPage() {
     {dataLoaded && tab === 'blacklist' && (
       <StaffBlacklist entries={blacklist} reload={safeReload} />
     )}
+    {dataLoaded && tab === 'tourneys' && <StaffTourneys members={tourneyMembers} />}
     {dataLoaded && tab === 'settings' && (
       <StaffSettings
         members={members}
