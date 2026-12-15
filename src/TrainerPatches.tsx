@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { ClubMedal, TenureBadge, TrainerBadges } from './types'
+import type { ClubMedal, TenureBadge, TourneyBadge, TrainerBadges } from './types'
 
-// Trainer badges drawn as sewn-on patches: a felt sash with one patch per tenure milestone and one
-// per medal colour. What each patch is shows in a tooltip on hover, focus or tap.
+// Trainer badges drawn as sewn-on patches: a felt sash with one patch per tenure milestone, one
+// per medal colour and a rosette per tourney played (gold/silver/bronze for a top 3 team, teal for
+// taking part). Same art as the bot's /profile image (TazunaDiscordBot scripts/badgeImage.js). What each patch is shows in a tooltip on hover, focus or tap.
 
 const monthLabel = (year: number, month: number) =>
   new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -30,6 +31,50 @@ const MEDAL_TEXT: Record<ClubMedal['place'], { name: string; band: string; blurb
   1: { name: 'Gold', band: '1st', blurb: 'Most fans in the club that month' },
   2: { name: 'Silver', band: '2nd', blurb: 'Second most fans in the club that month' },
   3: { name: 'Bronze', band: '3rd', blurb: 'Third most fans in the club that month' },
+}
+
+const TOURNEY_PALETTE: Palette = { edge: '#3f8f95', fabric: '#d6f0f0', ink: '#2c7076', band: '#378188' }
+
+const f2 = (n: number) => Number(n.toFixed(2))
+
+/** Scalloped rosette edge around (32, 30). */
+function rosettePath(n = 16, inner = 24, outer = 30.5) {
+  const pt = (r: number, a: number) => `${f2(32 + Math.cos(a) * r)} ${f2(30 + Math.sin(a) * r)}`
+  let d = `M${pt(inner, -Math.PI / 2)}`
+  for (let i = 0; i < n; i += 1) {
+    const a0 = -Math.PI / 2 + (i * 2 * Math.PI) / n
+    const a1 = a0 + (2 * Math.PI) / n
+    d += ` Q${pt(outer, (a0 + a1) / 2)} ${pt(inner, a1)}`
+  }
+  return `${d}Z`
+}
+const ROSETTE = rosettePath()
+const ROSETTE_TAILS = 'M24 44 17 62.5l4.6-2.2 2.6 4L31 46zM40 44l7 18.5-4.6-2.2-2.6 4L33 46z'
+
+/** Laurel sprigs with the place number (top 3), or a little race flag (took part). */
+function tourneyIcon(place: TourneyBadge['place'], color: string): ReactNode {
+  if (!place) {
+    return <g fill={color}>
+      <rect x="25" y="16" width="2.4" height="21" rx="1.2" />
+      <path d="M27.4 17.5h12.6l-3.2 4.6 3.2 4.6H27.4z" />
+      <path d="M30.5 17.5h3.1v3.1h-3.1zM33.6 20.6h3.1v3h-3.1zM30.5 23.6h3.1v3.1h-3.1z" fill="#fff" opacity=".75" />
+    </g>
+  }
+  const leaves = [0, 1, 2, 3].flatMap((i) => {
+    const deg = 118 + i * 30
+    const r = (deg * Math.PI) / 180
+    const x = f2(32 + Math.cos(r) * 12.5)
+    const y = f2(27 + Math.sin(r) * 12.5)
+    const tilt = deg + 25
+    return [
+      <ellipse key={`l${i}`} cx={x} cy={y} rx="1.6" ry="3.3" transform={`rotate(${tilt} ${x} ${y})`} />,
+      <ellipse key={`r${i}`} cx={f2(64 - x)} cy={y} rx="1.6" ry="3.3" transform={`rotate(${-tilt} ${f2(64 - x)} ${y})`} />,
+    ]
+  })
+  return <g fill={color}>
+    {leaves}
+    <text x="32" y="33" textAnchor="middle" fontSize="15" fontWeight="900">{place}</text>
+  </g>
 }
 
 function tenureIcon(months: number, color: string): ReactNode {
@@ -86,7 +131,7 @@ function trophyIcon(color: string) {
 
 /** A round embroidered patch (tenure) or a shield (medals) with a stitched edge and a ribbon band. */
 function PatchArt({ shape, palette, icon, band, locked = false }: {
-  shape: 'round' | 'shield'
+  shape: 'round' | 'shield' | 'rosette'
   palette: Palette
   icon: ReactNode
   band: string
@@ -94,12 +139,17 @@ function PatchArt({ shape, palette, icon, band, locked = false }: {
 }) {
   const outline = shape === 'round'
     ? <circle cx="32" cy="32" r="29" />
-    : <path d="M32 3.5 56 11v20.5C56 46 45.5 55.5 32 60.5 18.5 55.5 8 46 8 31.5V11z" />
+    : shape === 'rosette'
+      ? <path d={ROSETTE} />
+      : <path d="M32 3.5 56 11v20.5C56 46 45.5 55.5 32 60.5 18.5 55.5 8 46 8 31.5V11z" />
   const stitch = shape === 'round'
     ? <circle cx="32" cy="32" r="24.5" />
-    : <path d="M32 8.6 51.2 14.6v16.9C51.2 43.4 42.9 51.4 32 55.6 21.1 51.4 12.8 43.4 12.8 31.5V14.6z" />
+    : shape === 'rosette'
+      ? <circle cx="32" cy="30" r="19.5" />
+      : <path d="M32 8.6 51.2 14.6v16.9C51.2 43.4 42.9 51.4 32 55.6 21.1 51.4 12.8 43.4 12.8 31.5V14.6z" />
   return <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" className={locked ? 'patch-art locked' : 'patch-art'}>
-    <g fill={palette.fabric} stroke={palette.edge} strokeWidth="5">{outline}</g>
+    {shape === 'rosette' ? <path d={ROSETTE_TAILS} fill={palette.band} stroke={palette.edge} strokeWidth="1.2" strokeLinejoin="round" /> : null}
+    <g fill={palette.fabric} stroke={palette.edge} strokeWidth={shape === 'rosette' ? 3.5 : 5}>{outline}</g>
     <g fill="none" stroke="#fff" strokeOpacity=".9" strokeWidth="1.3" strokeDasharray="2.6 2.2" strokeLinecap="round">{stitch}</g>
     {icon}
     <g>
@@ -221,10 +271,30 @@ export function TrainerPatches({ badges }: { badges: TrainerBadges }) {
           {medals.length > 1 ? <span className={`patch-count ${text.name.toLowerCase()}`}>×{medals.length}</span> : null}
         </Patch>
       })}
+      {(badges.tourneys || []).map((badge) => {
+        const id = `tourney-${badge.tourneyId}`
+        const palette = badge.place ? MEDAL_PALETTES[badge.place] : TOURNEY_PALETTE
+        const what = badge.place ? `${MEDAL_TEXT[badge.place].band} place` : 'Took part'
+        return <Patch
+          key={id}
+          id={id}
+          open={openId === id}
+          onToggle={toggle}
+          tilt={nextTilt()}
+          label={`${badge.name}: ${what}`}
+          tip={<>
+            <strong>{badge.name}</strong>
+            <span>{what} with {badge.team}</span>
+            {badge.endedAt ? <span>{new Date(badge.endedAt * 1000).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</span> : null}
+          </>}
+        >
+          <PatchArt shape="rosette" palette={palette} icon={tourneyIcon(badge.place, palette.ink)} band={badge.short || 'CUP'} />
+        </Patch>
+      })}
       {badges.nextTenure ? tenurePatch(badges.nextTenure, badges.tenure.length, true, badges.nextTenure.monthsToGo) : null}
     </ul>
-    {!badges.tenure.length && !badges.medals.length
-      ? <p className="medal-empty">No badges yet. They come with time in the network and top 3 finishes in a club.</p>
+    {!badges.tenure.length && !badges.medals.length && !badges.tourneys?.length
+      ? <p className="medal-empty">No badges yet. They come with time in the network, top 3 finishes in a club and tourneys.</p>
       : null}
     {badges.medalsPending ? <p className="medal-empty">Still checking older months for medals. Reopen in a minute for the rest.</p> : null}
   </div>

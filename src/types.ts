@@ -257,11 +257,72 @@ export type ClubMedal = {
   fans: number
 }
 
+/** A tourney the trainer played in: place 1-3 for a podium team, null for taking part. */
+export type TourneyBadge = {
+  tourneyId: string
+  name: string
+  short: string
+  place: 1 | 2 | 3 | null
+  team: string
+  endedAt: number
+}
+
 export type TrainerBadges = {
   tenure: TenureBadge[]
   nextTenure: (TenureBadge & { monthsToGo: number }) | null
   medals: ClubMedal[]
   medalsPending: boolean
+  tourneys?: TourneyBadge[]
+}
+
+export type TourneyRace = {
+  id?: string
+  /** Category, e.g. Sprint. A category can have several maps. */
+  label: string
+  /** Which rounds use this map, e.g. "Grand Finals". Empty: the whole category. */
+  rounds: string
+  /** A maps.json course name. */
+  course: string
+  season: string
+  weather: string
+  ground: string
+  notes: string
+}
+
+/** start/end are unix seconds; a stage without an end counts as one day. */
+export type TourneyStage = { id?: string; label: string; start: number | null; end: number | null }
+
+export type TourneyPlayer = { umaId: string | null; discordId: string | null; name: string }
+
+export type TourneyTeam = { id?: string; name: string; place: 1 | 2 | 3 | null; players: TourneyPlayer[] }
+
+export type Tourney = {
+  id?: string
+  guildId?: string
+  name: string
+  short: string
+  description: string
+  link: string
+  finished: boolean
+  races: TourneyRace[]
+  stages: TourneyStage[]
+  teams: TourneyTeam[]
+  phase?: 'upcoming' | 'live' | 'finished'
+  updatedAt?: string
+}
+
+export type TourneyCourse = { name: string; racetrack: string; distance: string; terrain: string }
+
+export type TourneyPayload = {
+  tourneys: Tourney[]
+  courses: TourneyCourse[]
+  options: {
+    seasons: string[]
+    weathers: string[]
+    grounds: string[]
+    limits: { races: number; stages: number; teams: number; players: number }
+  }
+  savedId?: string
 }
 
 export type PublicData = {
