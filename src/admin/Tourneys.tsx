@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { api } from './api'
-import type { Tourney, TourneyPayload, TourneyPlayer, TourneyRace, TourneyStage, TourneyTeam } from './types'
+import { adminFetch } from './api'
+import type { Tourney, TourneyMember, TourneyPayload, TourneyPlayer, TourneyRace, TourneyStage, TourneyTeam } from '../types'
 
-// Staff → Tourneys: the server's tourneys with their maps (grouped by category, each with the
-// rounds it's used for and its conditions), stage dates and teams. Players on a team get a tourney
-// badge when it's over: a rosette for a top 3 team, a pin for taking part. /tourney shows it all.
+// Admin → Tourneys (owner only): every tourney with its maps (grouped by category, each with the
+// rounds it's used for and its conditions), stage dates, hosting clubs and teams. Players on a team
+// get a tourney badge when it's over: a rosette for a top 3 team, a pin for taking part. /tourney
+// shows it in Discord.
 
-export type TourneyMember = { umaId: string; ign: string; discordId: string | null; clubName: string | null }
+const tourneyApi = {
+  load: () => adminFetch<TourneyPayload>('/api/admin/tourneys'),
+  save: (tourney: Tourney) => adminFetch<TourneyPayload>('/api/admin/tourneys', { method: 'PUT', body: JSON.stringify({ tourney }) }),
+  remove: (id: string) => adminFetch<TourneyPayload>(`/api/admin/tourneys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+}
 
 const DISTANCE_CATEGORIES = ['Sprint', 'Mile', 'Medium', 'Long', 'Dirt']
 const PLACE_LABEL = { 1: '1st', 2: '2nd', 3: '3rd' } as const
 const PHASE_LABEL = { upcoming: 'Upcoming', live: 'Live', finished: 'Finished' } as const
 
 const blankRace = (label = ''): TourneyRace => ({ label, rounds: '', course: '', season: '', weather: '', ground: '', notes: '' })
-const blankTourney = (): Tourney => ({ name: '', short: '', description: '', link: '', invite: '', finished: false, races: [], stages: [], teams: [] })
+const blankTourney = (): Tourney => ({ name: '', short: '', description: '', hostedBy: '', link: '', invite: '', finished: false, races: [], stages: [], teams: [] })
 
 /** unix seconds -> the value a datetime-local input wants, in the viewer's time zone. */
 function toLocalInput(sec: number | null) {
@@ -46,7 +51,7 @@ function defaultShort(name: string) {
   return `${letters}${number}`.toUpperCase().slice(0, 6) || 'CUP'
 }
 
-export function StaffTourneys({ members }: { members: TourneyMember[] }) {
+export function TourneysAdmin({ owner, checking = false }: { owner: boolean; checking?: boolean }) {
   const [data, setData] = useState<TourneyPayload | null>(null)
   const [loadError, setLoadError] = useState('')
   const [draft, setDraft] = useState<Tourney | null>(null)
@@ -55,12 +60,15 @@ export function StaffTourneys({ members }: { members: TourneyMember[] }) {
 
   useEffect(() => {
     let live = true
-    api.staffTourneys()
+    if (!owner) return () => { live = false }
+    tourneyApi.load()
       .then((payload) => { if (live) setData(payload) })
       .catch((reason) => { if (live) setLoadError((reason as Error).message) })
     return () => { live = false }
-  }, [])
+  }, [owner])
 
+  if (checking) return <section className="panel tny-list-panel"><p className="muted">Checking Discord login…</p></section>
+  if (!owner) return <section className="panel tny-list-panel"><h1>Tourneys</h1><p className="muted">Only the bot owner can add and edit tourneys.</p></section>
   if (loadError) return <section className="panel"><p className="notice error">{loadError}</p></section>
   if (!data) return <section className="panel"><p className="muted">Loading tourneys…</p></section>
 
@@ -75,7 +83,7 @@ export function StaffTourneys({ members }: { members: TourneyMember[] }) {
     setBusy(true)
     setMessage(null)
     try {
-      const payload = await api.staffSaveTourney(draft)
+      const payload = await tourneyApi.save(draft)
       setData(payload)
       const saved = payload.tourneys.find((t) => t.id === payload.savedId)
       if (saved) setDraft(structuredClone(saved))
@@ -92,7 +100,7 @@ export function StaffTourneys({ members }: { members: TourneyMember[] }) {
     if (!window.confirm(`Delete ${draft.name}? Its badges go too.`)) return
     setBusy(true)
     try {
-      setData(await api.staffDeleteTourney(draft.id))
+      setData(await tourneyApi.remove(draft.id))
       setDraft(null)
       setMessage({ text: 'Deleted.' })
     } catch (reason) {
@@ -106,8 +114,8 @@ export function StaffTourneys({ members }: { members: TourneyMember[] }) {
     return <section className="panel tny-list-panel">
       <div className="section-heading">
         <div>
-          <h2>Tourneys</h2>
-          <p>Tourneys this server hosts: the maps and their conditions, stage dates and teams. Anyone can see one with <code>/tourney</code>, which shows the dates, player count and podium, with every map in its dropdown. The maps also show up in <code>/map</code>. When a tourney is over, everyone on a team gets a badge on <code>/profile</code>: a gold, silver or bronze rosette for the top 3 teams, a pin for taking part.</p>
+          <h1>Tourneys</h1>
+          <p>Every tourney: the maps and their conditions, stage dates, hosting clubs and teams. Anyone can see one with <code>/tourney</code>, which shows the dates, player count and podium, with every map in its dropdown. The maps also show up in <code>/map</code> and the skill visualizer. When a tourney is over, everyone on a team gets a badge on <code>/profile</code>: a gold, silver or bronze rosette for the top 3 teams, a pin for taking part.</p>
         </div>
         <button type="button" className="primary tny-new" onClick={() => open(null)}>New tourney</button>
       </div>
@@ -126,6 +134,7 @@ export function StaffTourneys({ members }: { members: TourneyMember[] }) {
                 <span className="muted">
                   {plural(new Set(t.races.map((r) => r.label.toLowerCase())).size, 'category', 'categories')} · {t.races.length} map{t.races.length === 1 ? '' : 's'} · {t.teams.length} team{t.teams.length === 1 ? '' : 's'}, {players} player{players === 1 ? '' : 's'}
                 </span>
+                {t.hostedBy ? <span className="muted">Hosted by {t.hostedBy}</span> : null}
                 {next ? <span className="muted">Next: {next.label}, {stageDates(next)}</span> : null}
               </button>
             </li>
@@ -139,7 +148,7 @@ export function StaffTourneys({ members }: { members: TourneyMember[] }) {
     draft={draft}
     setDraft={setDraft}
     data={data}
-    members={members}
+    members={data.players}
     busy={busy}
     message={message}
     onSave={save}
@@ -189,7 +198,7 @@ function TourneyEditor({ draft, setDraft, data, members, busy, message, onSave, 
   return <form className="panel tny-editor" onSubmit={onSave}>
     <div className="tny-editor-head">
       <button type="button" className="link-button" onClick={onClose}>← All tourneys</button>
-      <h2>{draft.id ? draft.name || 'Tourney' : 'New tourney'}</h2>
+      <h1>{draft.id ? draft.name || 'Tourney' : 'New tourney'}</h1>
     </div>
 
     <fieldset className="tny-section">
@@ -203,6 +212,10 @@ function TourneyEditor({ draft, setDraft, data, members, busy, message, onSave, 
           <small>Up to 6 letters, printed on the badge.</small>
         </label>
       </div>
+      <label>Hosted by (optional)
+        <input value={draft.hostedBy ?? ''} maxLength={120} placeholder="Dust Bunny and Bunny Hop" onChange={(e) => patch({ hostedBy: e.target.value })} />
+        <small>The club(s) hosting it. /tourney shows “Hosted by …” under the description.</small>
+      </label>
       <label>Description
         <textarea value={draft.description} maxLength={500} rows={2} placeholder="Rules, format, who can join…" onChange={(e) => patch({ description: e.target.value })} />
       </label>
@@ -291,7 +304,7 @@ function TourneyEditor({ draft, setDraft, data, members, busy, message, onSave, 
 
     <fieldset className="tny-section">
       <legend>Teams</legend>
-      <p className="muted small">Players get their badge when the tourney is over (a team is placed, it’s marked finished, or the last stage ends). Badges follow the trainer ID, so pick members from the list or type a trainer ID.</p>
+      <p className="muted small">Players get their badge when the tourney is over (a team is placed, it’s marked finished, or the last stage ends). Badges follow the trainer ID, so pick a trainer from the list (registered trainers and every club network’s members) or type a trainer ID.</p>
       <div className="tny-teams">
         {draft.teams.map((team, index) => <TeamCard
           key={index}

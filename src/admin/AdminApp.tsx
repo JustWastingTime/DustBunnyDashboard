@@ -12,6 +12,7 @@ import { PremiumServers } from './PremiumServers'
 import { RawAssetEditor } from './RawAssetEditor'
 import { VisualizerTool } from './tools/VisualizerTool'
 import { WheelTool } from './tools/WheelTool'
+import { TourneysAdmin } from './Tourneys'
 import { QuizLibrary } from './quiz/QuizLibrary'
 import { QuizEditor } from './quiz/QuizEditor'
 import { QuizCoverage } from './quiz/QuizCoverage'
@@ -35,6 +36,7 @@ const LIBRARY = [
 const ADMIN = [
   ['/admin/premium', 'Premium servers', 'M12 3l2.2 4.6L19 8.2l-3.5 3.4.8 4.9L12 14.8 7.7 16.5l.8-4.9L5 8.2l4.8-.6z'],
   ['/admin/clubs', 'Clubs', 'M4 20V9l8-5 8 5v11H4z M10 20v-6h4v6'],
+  ['/admin/tourneys', 'Tourneys', 'M8 4h8v5a4 4 0 0 1-8 0z M8 6H5a3 3 0 0 0 3 4 M16 6h3a3 3 0 0 1-3 4 M12 13v4 M8 20h8'],
   ['/admin/quiz-access', 'Quiz access', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'],
   ['/admin/assets', 'Other assets', 'M5 5h6v6H5z M13 5h6v6h-6z M5 13h6v6H5z M13 13h6v6h-6z'],
   ['/admin/audit', 'Audit log', 'M7 4h10v16H7z M10 8h4M10 12h4M10 16h4'],
@@ -90,6 +92,7 @@ export function AdminApp({ path, navigate }: { path: string; navigate: (to: stri
   else if (name.startsWith('/admin/tools/wheel')) body = <WheelTool />
   else if (name.startsWith('/admin/premium')) body = <PremiumServers owner={owner} />
   else if (name.startsWith('/admin/clubs')) body = <ClubsOverview owner={owner} />
+  else if (name.startsWith('/admin/tourneys')) body = <TourneysAdmin owner={owner} checking={me == null} />
   else if (name.startsWith('/admin/assets')) body = <RawAssetEditor owner={owner} asset={key} navigate={go} />
   else if (name.startsWith('/admin/audit')) body = <AuditLog owner={owner} />
   else if (name.startsWith('/admin/quizzes') || name.startsWith('/admin/quiz-access')) {
