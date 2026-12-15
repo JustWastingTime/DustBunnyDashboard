@@ -69,6 +69,7 @@
 .viz-picker-foot { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
 .viz-picker-foot .add-row { height: 2.5rem; padding: 0 .9rem; }
 .viz-num { display: inline-grid; place-items: center; flex: 0 0 auto; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); font-size: .78rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.viz-num.wide { width: auto; padding: 0 .45rem; border-radius: 999px; }
 .viz-picker > .viz-num { margin-top: 2.05rem; }
 .viz-course-head .viz-num { align-self: center; }
 .viz-verdict { margin-left: auto; font-size: .8rem; font-weight: 650; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--line); color: var(--warning); background: var(--surface-2); }
