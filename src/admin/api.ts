@@ -127,6 +127,20 @@ export type SkillPick = {
   styles: string[]
 }
 export type CourseRow = { start: number; end: number; label: string }
+/** One course for the skill tools: a Champions Meet, League of Heroes, tourney race or bare maps.json course. */
+export type CourseQuery = { cmNumber?: string; mapQuery?: string; lohNumber?: string; raceKey?: string }
+export type CatalogMap = { name: string; cid?: string | null; racetrack?: string; distance_meters?: string; terrain?: string }
+export type CatalogTourney = {
+  id: string
+  name: string
+  races: Array<{ key: string; label: string; course: string; racetrack: string; distance: string; conditions: string }>
+}
+export type CourseCatalog = {
+  maps: CatalogMap[]
+  meets: Array<{ number: string; name: string; map_id?: string | null }>
+  lohs?: Array<{ number: string; name: string; course: string; map_id: string | null }>
+  tourneys?: CatalogTourney[]
+}
 export type SkillMarker =
   | { type: 'box'; behavior: string; effects: number[]; start: number; end: number }
   | { type: 'line'; at: number }
@@ -140,6 +154,8 @@ export type SkillMarkers = {
 }
 export type SkillPicks = {
   label: string
+  /** maps.json name of the course, when known. */
+  mapId?: string | null
   track: Record<string, string> | null
   zones: CourseRow[]
   layout: CourseRow[]
@@ -174,7 +190,7 @@ export const adminApi = {
   saveRaw: (dataset: string, body: { text: string; message: string; baseBlobSha: string }) =>
     adminFetch<SaveResult>(`/api/admin/data/${dataset}/raw`, { method: 'PUT', body: JSON.stringify(body) }),
   datasets: () => adminFetch<{ datasets: Array<{ name: string; mode: string; public: boolean; file: string; count: number }> }>('/api/admin/datasets'),
-  catalog: () => adminFetch<{ maps: Array<{ name: string }>; meets: Array<{ number: string; name: string }> }>('/api/admin/public/catalog/maps'),
+  catalog: () => adminFetch<CourseCatalog>('/api/admin/public/catalog/maps'),
   races: () => adminFetch<{ races: Array<{ id: string; name: string; grade: string; date: string }> }>('/api/admin/public/catalog/races'),
   wheel: () => adminFetch<WheelCatalog>('/api/admin/public/catalog/wheel'),
   preview: (body: { skill?: unknown; skillName?: string; cmNumber?: string; mapQuery?: string }) =>
@@ -183,13 +199,15 @@ export const adminApi = {
       { method: 'POST', body: JSON.stringify(body) },
     ),
   /** Window sizes are percent of course length. */
-  skillPicks: (course: { cmNumber?: string; mapQuery?: string }, windows: { target: number; accelBefore: number; accelAfter: number }) => {
+  skillPicks: (course: CourseQuery, windows: { target: number; accelBefore: number; accelAfter: number }) => {
     const query = new URLSearchParams({ target: String(windows.target), accelBefore: String(windows.accelBefore), accelAfter: String(windows.accelAfter) })
-    if (course.mapQuery) query.set('map', course.mapQuery)
+    if (course.raceKey) query.set('race', course.raceKey)
+    else if (course.lohNumber) query.set('loh', course.lohNumber)
+    else if (course.mapQuery) query.set('map', course.mapQuery)
     else if (course.cmNumber) query.set('cm', course.cmNumber)
     return adminFetch<SkillPicks>(`/api/admin/public/tools/skill-recommendations?${query}`)
   },
-  skillMarkers: (body: { skill?: unknown; skillName?: string; cmNumber?: string; mapQuery?: string }) =>
+  skillMarkers: (body: { skill?: unknown; skillName?: string } & CourseQuery) =>
     adminFetch<SkillMarkers>('/api/admin/public/tools/skill-markers', { method: 'POST', body: JSON.stringify(body) }),
   premium: () => adminFetch<{ guilds: PremiumGuild[] }>('/api/admin/premium'),
   setPremium: (guildId: string, body: { enabled?: boolean; note?: string; endsAt?: string | null; extendMonth?: boolean }) =>
