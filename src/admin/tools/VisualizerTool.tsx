@@ -328,8 +328,8 @@ function pctText(fraction: number) {
 
 /**
  * One course pick. The first dropdown is the event, the second picks which meet, League of
- * Heroes or tourney. Tourney and Custom get a second row to narrow it to a racecourse and
- * distance: a tourney's own races, or any course in maps.json.
+ * Heroes or tourney. A tourney gets a second row with its categories and the map for each
+ * round (G, 2026-12-15); Custom gets Racecourse and Distance over every maps.json course.
  */
 function CoursePicker({ course, number, catalog, shownMap, onChange, onRemove }: {
   course: CourseChoice
@@ -346,11 +346,13 @@ function CoursePicker({ course, number, catalog, shownMap, onChange, onRemove }:
   const race = tourney?.races.find((item) => item.key === course.raceKey) || null
   const customMap = catalog.maps.find((map) => map.name === course.mapQuery) || null
 
-  const racetracks = course.event === 'tourney'
-    ? [...new Set((tourney?.races || []).map((item) => item.racetrack))]
-    : [...new Set(catalog.maps.map((map) => map.racetrack || '').filter(Boolean))].sort((a, b) => a.localeCompare(b))
-  const racetrack = course.event === 'tourney' ? race?.racetrack || '' : customMap?.racetrack || ''
-  const tourneyRaces = (tourney?.races || []).filter((item) => item.racetrack === racetrack)
+  // A tourney is narrowed by its own categories (Staff → Tourneys), then the map for a round.
+  const categoryOf = (item: { category?: string; label: string }) => item.category || item.label
+  const categories = [...new Set((tourney?.races || []).map(categoryOf))]
+  const category = race ? categoryOf(race) : ''
+  const categoryRaces = (tourney?.races || []).filter((item) => categoryOf(item) === category)
+  const racetracks = [...new Set(catalog.maps.map((map) => map.racetrack || '').filter(Boolean))].sort((a, b) => a.localeCompare(b))
+  const racetrack = customMap?.racetrack || ''
   const trackMaps = catalog.maps.filter((map) => map.racetrack === racetrack).sort(byLength)
 
   const pickTourney = (id: string) => onChange({ tourneyId: id, raceKey: tourneys.find((item) => item.id === id)?.races[0]?.key || '' })
@@ -367,12 +369,9 @@ function CoursePicker({ course, number, catalog, shownMap, onChange, onRemove }:
     }
     onChange({ event })
   }
-  const pickRacetrack = (name: string) => {
-    if (course.event === 'tourney') onChange({ raceKey: (tourney?.races || []).find((item) => item.racetrack === name)?.key || '' })
-    else onChange({ mapQuery: catalog.maps.filter((map) => map.racetrack === name).sort(byLength)[0]?.name || '' })
-  }
+  const pickCategory = (name: string) => onChange({ raceKey: (tourney?.races || []).find((item) => categoryOf(item) === name)?.key || '' })
+  const pickRacetrack = (name: string) => onChange({ mapQuery: catalog.maps.filter((map) => map.racetrack === name).sort(byLength)[0]?.name || '' })
 
-  const more = course.event === 'tourney' || course.event === 'custom'
   return <div className="viz-picker">
     {number > 0 && <span className="viz-num" aria-hidden="true">{number}</span>}
     <div className="viz-picker-rows">
@@ -403,24 +402,31 @@ function CoursePicker({ course, number, catalog, shownMap, onChange, onRemove }:
         </label>}
         {course.event === 'custom' && <p className="muted viz-picker-hint">Pick any racecourse and distance.</p>}
       </div>
-      {more && <div className="preview-controls viz-picker-row">
+      {course.event === 'tourney' && <div className="preview-controls viz-picker-row">
+        <label className="admin-field">Category
+          <select value={category} onChange={(event) => pickCategory(event.target.value)}>
+            {!category && <option value="">Pick a category</option>}
+            {categories.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
+        <label className="admin-field">Map
+          <select value={course.raceKey} onChange={(event) => onChange({ raceKey: event.target.value })} disabled={!categoryRaces.length}>
+            {categoryRaces.map((item) => <option key={item.key} value={item.key}>{[`${item.racetrack} ${item.distance}`, item.rounds, item.conditions].filter(Boolean).join(' · ')}</option>)}
+          </select>
+        </label>
+      </div>}
+      {course.event === 'custom' && <div className="preview-controls viz-picker-row">
         <label className="admin-field">Racecourse
           <select value={racetrack} onChange={(event) => pickRacetrack(event.target.value)}>
             {!racetrack && <option value="">Pick a racecourse</option>}
             {racetracks.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </label>
-        {course.event === 'tourney'
-          ? <label className="admin-field">Distance
-            <select value={course.raceKey} onChange={(event) => onChange({ raceKey: event.target.value })} disabled={!tourneyRaces.length}>
-              {tourneyRaces.map((item) => <option key={item.key} value={item.key}>{item.distance} — {item.label}{item.conditions ? ` · ${item.conditions}` : ''}</option>)}
-            </select>
-          </label>
-          : <label className="admin-field">Distance
-            <select value={course.mapQuery} onChange={(event) => onChange({ mapQuery: event.target.value })} disabled={!trackMaps.length}>
-              {trackMaps.map((map) => <option key={map.name} value={map.name}>{distanceLabel(map)}</option>)}
-            </select>
-          </label>}
+        <label className="admin-field">Distance
+          <select value={course.mapQuery} onChange={(event) => onChange({ mapQuery: event.target.value })} disabled={!trackMaps.length}>
+            {trackMaps.map((map) => <option key={map.name} value={map.name}>{distanceLabel(map)}</option>)}
+          </select>
+        </label>
       </div>}
     </div>
     {onRemove && <button type="button" className="icon-button" aria-label={`Remove course ${number}`} title="Remove course" onClick={onRemove}>

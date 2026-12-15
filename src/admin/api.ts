@@ -133,7 +133,8 @@ export type CatalogMap = { name: string; cid?: string | null; racetrack?: string
 export type CatalogTourney = {
   id: string
   name: string
-  races: Array<{ key: string; label: string; course: string; racetrack: string; distance: string; conditions: string }>
+  /** category and rounds as set in Staff → Tourneys; label is "Mile (Grand Finals)". */
+  races: Array<{ key: string; label: string; category?: string; rounds?: string; course: string; racetrack: string; distance: string; conditions: string }>
 }
 export type CourseCatalog = {
   maps: CatalogMap[]
