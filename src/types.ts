@@ -305,6 +305,8 @@ export type Tourney = {
   link: string
   /** Discord invite to the hosting server, shown as a Join button on /tourney. */
   invite?: string
+  /** The club(s) hosting it, shown as "Hosted by …" on /tourney. */
+  hostedBy?: string
   finished: boolean
   races: TourneyRace[]
   stages: TourneyStage[]
@@ -313,11 +315,15 @@ export type Tourney = {
   updatedAt?: string
 }
 
+/** A trainer the admin can put on a tourney team. */
+export type TourneyMember = { umaId: string; ign: string; discordId: string | null; clubName: string | null }
+
 export type TourneyCourse = { name: string; racetrack: string; distance: string; terrain: string }
 
 export type TourneyPayload = {
   tourneys: Tourney[]
   courses: TourneyCourse[]
+  players: TourneyMember[]
   options: {
     seasons: string[]
     weathers: string[]
