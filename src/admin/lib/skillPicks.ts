@@ -4,7 +4,7 @@ export const STYLES = ['Front Runner', 'Pace Chaser', 'Late Surger', 'End Closer
 
 /**
  * How often each running style is in each Champions Meet place (1st–9th) around the late race,
- * in percent (G, 2026-12-16): fronts 1st–3rd; pace 3rd–5th, 1st–2nd decent, 6th–7th in crowded
+ * in percent; a style's most likely place counts as a full fit (G, 2026-12-16): fronts 1st–3rd; pace 3rd–5th, 1st–2nd decent, 6th–7th in crowded
  * lobbies; late surgers 5th–7th, end closers 7th–9th, both can push up but less often.
  * Tunable on the page.
  */
@@ -15,13 +15,18 @@ export const DEFAULT_STYLE_ODDS: Record<string, number[]> = {
   'End Closer': [1, 2, 3, 5, 8, 13, 20, 24, 24],
 }
 
-/** Chance (0–1) a style is in one of `positions`; 1 when the skill has no position condition. */
+/**
+ * How good a fit (0–1) a skill's places are for a style (G, 2026-12-16): its best allowed place,
+ * against the style's most likely place. Let's Pump Some Iron (6th) is a full fit for Late
+ * Surgers, whose most likely place is 6th, and 7/25 for Front Runners. 1 when there's no
+ * position condition.
+ */
 export function styleOddsFor(positions: number[] | null | undefined, style: string, table: Record<string, number[]>) {
   const row = table[style]
   if (!positions || !row) return 1
-  const total = row.reduce((sum, value) => sum + value, 0)
-  if (total <= 0) return 0
-  return Math.min(1, positions.reduce((sum, place) => sum + (row[place - 1] || 0), 0) / total)
+  const peak = Math.max(...row)
+  if (peak <= 0) return 0
+  return Math.min(1, Math.max(0, ...positions.map((place) => row[place - 1] || 0)) / peak)
 }
 
 function ordinal(place: number) {
@@ -72,7 +77,7 @@ export function applyStyleOdds(lists: SkillPick[][], others: OtherPick[][], styl
 /** "7% as a Front Runner (needs 6th)", for rows and the detail panel. */
 export function styleNote(pick: Pick<SkillPick, 'styleOdds' | 'positions'>, style: string) {
   if (!style || pick.styleOdds == null || pick.styleOdds >= 1 || !pick.positions) return ''
-  return `${Math.round(pick.styleOdds * 100)}% odds as a ${style} (needs ${positionsText(pick.positions)})`
+  return `${Math.round(pick.styleOdds * 100)}% fit for a ${style} (needs ${positionsText(pick.positions)})`
 }
 
 export type PickFilters = {
