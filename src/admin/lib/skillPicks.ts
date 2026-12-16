@@ -42,6 +42,42 @@ export function firingText(firing: Firing, lateStart: number) {
 }
 
 /** For a 0% pick that can still land: the stretch it can wait through into the window. */
+/**
+ * What a pick's % means, per tab (G, 2026-12-16): acceleration = how useful (full up to the
+ * late-race start, less the later it fires), target speed = chance the boost carries over into
+ * the late race, current speed = chance it fires in the window.
+ */
+export function chanceTitle(pick: Pick<SkillPick, 'rule' | 'chance' | 'possible' | 'inheritedChance'>) {
+  if (pick.chance <= 0) return pick.possible ? 'Usually fires too early; only counts if its other conditions are met late' : 'Misses the window'
+  if (pick.rule === 'accel') return pick.chance === 100 ? 'Full value: fires by the late-race start' : `Worth about ${pick.chance}%: fires after the late race starts`
+  if (pick.rule === 'target') {
+    const inherited = pick.inheritedChance != null ? `; inherited version ${pick.inheritedChance}%` : ''
+    return `${pick.chance}% chance the boost carries over into the late race${inherited}`
+  }
+  return `${pick.chance}% chance it fires in the window`
+}
+
+/** One sentence for the detail panel, after where it fires. */
+/** "Downhill" for the version only it has, else "Effect 2". */
+export function variantLabel(variant: { effect: number; only: string[] }) {
+  return variant.only.length ? variant.only.join(', ') : `Effect ${variant.effect}`
+}
+
+export function chanceSentence(pick: Pick<SkillPick, 'rule' | 'chance' | 'possible' | 'firing' | 'window' | 'inheritedChance'>) {
+  if (pick.chance <= 0) return reachText(pick)
+  const random = pick.firing.mode === 'random'
+  if (pick.rule === 'accel') {
+    if (pick.chance === 100) return 'Full value, it fires by the late-race start'
+    return random ? `Worth about ${pick.chance}% on average, since it can fire after the late race starts` : `Worth about ${pick.chance}%, since acceleration helps most right at the late-race start`
+  }
+  if (pick.rule === 'target') {
+    const base = pick.chance === 100 ? 'The boost always carries over into the late race' : `${pick.chance}% chance the boost carries over into the late race`
+    if (pick.inheritedChance == null) return base
+    return `${base}. Inherited: ${pick.inheritedChance === 100 ? 'always carries over' : pick.inheritedChance > 0 ? `${pick.inheritedChance}% chance` : "too short to carry over"}`
+  }
+  return pick.chance === 100 ? 'It always lands in the window' : `${pick.chance}% of its random range is in the window`
+}
+
 export function reachText(pick: Pick<SkillPick, 'firing' | 'window' | 'possible'>) {
   if (!pick.possible || pick.firing.mode !== 'point') return ''
   const range = (pick.firing.reach || []).find((item) => item.end > pick.window.start && item.start < pick.window.end)

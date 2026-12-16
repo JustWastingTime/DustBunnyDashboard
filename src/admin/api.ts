@@ -118,13 +118,35 @@ export type SkillPick = {
   possible?: boolean
   firing: Firing
   window: { start: number; end: number }
+  /** Meters the effect runs: seconds × course length / 1000 × base speed. */
   span: number
   duration: number | null
+  /** The same for the inherited version (uniques), or null. */
+  inheritedSpan?: number | null
+  inheritedDuration?: number | null
+  /** Target speed only: chance the shorter inherited boost still carries over into the late race. */
+  inheritedChance?: number | null
+  /** Skills with more than one version of this effect (Mission: Triumph downhill / not): every version, scored. */
+  variants?: SkillVariant[]
   value: number | null
   description: string
   inherited: string
   conditions: string[]
   styles: string[]
+}
+export type SkillVariant = {
+  effect: number
+  /** Conditions only this version has, e.g. ["Downhill"]. */
+  only: string[]
+  description: string
+  inherited: string
+  conditions: string[]
+  firing: Firing | null
+  chance: number
+  possible: boolean
+  span: number
+  inheritedSpan: number | null
+  inheritedChance: number | null
 }
 export type CourseRow = { start: number; end: number; label: string }
 /** A speed or acceleration skill that isn't recommended on a course: it misses the window, or it doesn't work there at all. */
@@ -196,7 +218,7 @@ export type SkillPicks = {
   elevationScale: number | null
   positionKeepEnds: number[]
   timing: { length: number; lateStart: number; lastSpurtStart: number | null; baseSpeed: number; durationScale: number }
-  windows: { targetBefore: number; accelBefore: number; accelAfter: number }
+  windows: { targetBefore: number; accelBefore: number; accelAfter: number; currentBefore: number; currentAfter: number }
   ruleWindows: Record<'accel' | 'current' | 'target', { start: number; end: number }>
   considered: number
   notOnCourse: number
@@ -236,8 +258,8 @@ export const adminApi = {
       { method: 'POST', body: JSON.stringify(body) },
     ),
   /** Window sizes are percent of course length. */
-  skillPicks: (course: CourseQuery, windows: { target: number; accelBefore: number; accelAfter: number }) => {
-    const query = new URLSearchParams({ target: String(windows.target), accelBefore: String(windows.accelBefore), accelAfter: String(windows.accelAfter) })
+  skillPicks: (course: CourseQuery, windows: { target: number; accelBefore: number; accelAfter: number; currentBefore: number; currentAfter: number }) => {
+    const query = new URLSearchParams(Object.entries(windows).map(([key, value]) => [key, String(value)]))
     if (course.raceKey) query.set('race', course.raceKey)
     else if (course.lohNumber) query.set('loh', course.lohNumber)
     else if (course.mapQuery) query.set('map', course.mapQuery)

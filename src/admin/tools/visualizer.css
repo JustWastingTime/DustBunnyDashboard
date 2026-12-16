@@ -33,9 +33,21 @@
 .viz-mark.b-random { background: #e5484d; }
 .viz-mark.b-asap { background: rgba(229, 72, 77, .28); border: 2px solid #e5484d; border-left-width: 5px; }
 .viz-mark.b-pre { background: repeating-linear-gradient(135deg, rgba(142, 160, 181, .55) 0 4px, transparent 4px 8px); border: 1px solid #8ea0b5; }
+/* One row per effect when a skill has several versions, numbered at the box's left edge. */
+.viz-lane-rows .viz-mark { display: flex; align-items: center; overflow: hidden; }
+.viz-mark-num { padding-left: 3px; font-size: .68rem; line-height: 1; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.viz-legend .k-num, .viz-variant-num { display: inline-grid; place-items: center; width: 1.05rem; height: 1.05rem; border-radius: 3px; background: rgba(229, 72, 77, .28); border: 1px solid #e5484d; font-style: normal; font-size: .68rem; font-weight: 700; color: #fff; }
+.viz-variants { list-style: none; margin: .4rem 0; padding: 0; display: grid; gap: .5rem; }
+.viz-variants li { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 8px; }
+.viz-variants li.on { border-color: rgba(84, 214, 160, .55); }
+.viz-variants li p { margin: .15rem 0; }
+.viz-variant-head { display: flex; align-items: center; gap: .5rem; }
+.viz-variant-head .viz-chance { margin-left: auto; }
 .viz-tick { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #e5484d; }
 .viz-tick.viz-fire { width: 6px; margin-left: -3px; background: #ffd166; box-shadow: 0 0 0 1px #0c1016; z-index: 1; }
 .viz-carry { position: absolute; bottom: 2px; height: 4px; background: repeating-linear-gradient(90deg, #ffd166 0 6px, transparent 6px 10px); }
+/* The inherited version runs shorter; drawn just above the base line. */
+.viz-carry.inherited { bottom: 8px; background: repeating-linear-gradient(90deg, #7fd8ff 0 6px, transparent 6px 10px); }
 .viz-late { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed #0c1016; pointer-events: none; }
 .viz-lane .viz-late { border-left-color: #f4f7fb; }
 .viz-top { position: relative; height: 1.1rem; }
@@ -54,6 +66,7 @@
 .viz-legend .k-pre { background: repeating-linear-gradient(135deg, rgba(142, 160, 181, .55) 0 3px, transparent 3px 6px); border: 1px solid #8ea0b5; }
 .viz-legend .k-pk { width: 0; height: .9rem; border-left: 2px solid #934761; border-radius: 0; }
 .viz-legend .k-carry { height: 4px; background: repeating-linear-gradient(90deg, #ffd166 0 4px, transparent 4px 7px); }
+.viz-legend .k-carry.inherited { background: repeating-linear-gradient(90deg, #7fd8ff 0 4px, transparent 4px 7px); }
 .viz-focus { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; font-size: .9rem; color: var(--muted); }
 .viz-focus b { color: var(--ink); }
 .viz-effect { display: grid; gap: .3rem; padding-top: .4rem; border-top: 1px solid var(--line); }
