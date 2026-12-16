@@ -127,6 +127,18 @@ export type SkillPick = {
   styles: string[]
 }
 export type CourseRow = { start: number; end: number; label: string }
+/** A speed or acceleration skill that isn't recommended on a course: it misses the window, or it doesn't work there at all. */
+export type OtherPick = {
+  skill: string
+  rarity: string
+  category: string
+  gametoraId: string | null
+  horse: string | null
+  styles: string[]
+  rule: 'accel' | 'current' | 'target'
+  status: 'miss' | 'off'
+  reasons: string[]
+}
 /** What a skill does, for the visualizer's All and Recovery tabs. */
 export type SkillType = 'accel' | 'current' | 'target' | 'recovery' | 'debuff' | 'other'
 /** A skill that works on the course, listed without a % (All and Recovery tabs). */
@@ -137,7 +149,11 @@ export type BrowseSkill = {
   gametoraId: string | null
   horse: string | null
   types: SkillType[]
-  firing: Firing
+  /** null when it doesn't work on this course (`off`). */
+  firing: Firing | null
+  /** Doesn't work here (wrong distance, terrain, track…); `reasons` says why. */
+  off?: boolean
+  reasons?: string[]
   description: string
   inherited: string
   conditions: string[]
@@ -186,6 +202,8 @@ export type SkillPicks = {
   notOnCourse: number
   /** Every skill that works on this course, sorted by where it fires (older bots leave it out). */
   browse?: BrowseSkill[]
+  /** Skills of a rule's kind that miss its window or don't work here (older bots leave it out). */
+  others?: OtherPick[]
   recommendations: SkillPick[]
 }
 
