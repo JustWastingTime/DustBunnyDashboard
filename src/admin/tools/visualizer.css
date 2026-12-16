@@ -176,3 +176,12 @@
 .admin-shell .viz-row.viz-rest:hover, .admin-shell .viz-row.viz-off:hover, .admin-shell .viz-row.viz-rest.on, .admin-shell .viz-row.viz-off.on { opacity: 1; }
 .admin-shell .viz-more { width: 100%; min-height: 2.75rem; background: transparent; border: 0; border-top: 1px dashed var(--line); border-radius: 0; color: var(--muted); font-weight: 600; }
 .admin-shell .viz-more:hover { color: var(--ink); background: var(--surface-2); }
+
+/* Style odds: percent of the time each running style is in each place (G, 2026-12-16). */
+.viz-odds { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; overflow-x: auto; }
+.viz-odds table { border-collapse: collapse; font-size: .8rem; }
+.viz-odds th { padding: .2rem .35rem; font-weight: 600; color: var(--muted); text-align: center; white-space: nowrap; }
+.viz-odds tbody th { text-align: left; color: inherit; }
+.viz-odds td { padding: .15rem; }
+.viz-odds input { width: 3.1rem; padding: .25rem .3rem; text-align: right; font: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--page); color: var(--ink); }
+.viz-odds table { width: auto; }

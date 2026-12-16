@@ -2,6 +2,84 @@ import type { BrowseSkill, Firing, OtherPick, SkillMarker, SkillPick, SkillType 
 
 export const STYLES = ['Front Runner', 'Pace Chaser', 'Late Surger', 'End Closer'] as const
 
+/**
+ * How often each running style is in each Champions Meet place (1st–9th) around the late race,
+ * in percent; a style's most likely place counts as a full fit (G, 2026-12-16): fronts 1st–3rd; pace 3rd–5th, 1st–2nd decent, 6th–7th in crowded
+ * lobbies; late surgers 5th–7th, end closers 7th–9th, both can push up but less often.
+ * Tunable on the page.
+ */
+export const DEFAULT_STYLE_ODDS: Record<string, number[]> = {
+  'Front Runner': [25, 22, 17, 11, 8, 7, 5, 3, 2],
+  'Pace Chaser': [9, 11, 19, 20, 17, 10, 7, 4, 3],
+  'Late Surger': [2, 3, 5, 9, 17, 21, 20, 13, 10],
+  'End Closer': [1, 2, 3, 5, 8, 13, 20, 24, 24],
+}
+
+/**
+ * How good a fit (0–1) a skill's places are for a style (G, 2026-12-16): its best allowed place,
+ * against the style's most likely place. Let's Pump Some Iron (6th) is a full fit for Late
+ * Surgers, whose most likely place is 6th, and 7/25 for Front Runners. 1 when there's no
+ * position condition.
+ */
+export function styleOddsFor(positions: number[] | null | undefined, style: string, table: Record<string, number[]>) {
+  const row = table[style]
+  if (!positions || !row) return 1
+  const peak = Math.max(...row)
+  if (peak <= 0) return 0
+  return Math.min(1, Math.max(0, ...positions.map((place) => row[place - 1] || 0)) / peak)
+}
+
+function ordinal(place: number) {
+  const tail = place % 100 >= 11 && place % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[place % 10] || 'th'
+  return `${place}${tail}`
+}
+
+/** "6th", "1st–5th", "1st, 3rd". */
+export function positionsText(positions: number[]) {
+  if (!positions.length) return 'no place'
+  const contiguous = positions.every((place, index) => index === 0 || place === positions[index - 1] + 1)
+  if (contiguous) return positions.length === 1 ? ordinal(positions[0]) : `${ordinal(positions[0])}–${ordinal(positions[positions.length - 1])}`
+  return positions.map(ordinal).join(', ')
+}
+
+/**
+ * With a running style picked, a pick's % becomes timing % × how often that style is in the
+ * places the skill needs. Picks a style almost never meets move to the misses, with why.
+ */
+export function applyStyleOdds(lists: SkillPick[][], others: OtherPick[][], style: string, table: Record<string, number[]>) {
+  if (!style || !table[style]) return { lists, others }
+  const outLists: SkillPick[][] = []
+  const outOthers: OtherPick[][] = []
+  lists.forEach((list, index) => {
+    const kept: SkillPick[] = []
+    const missed: OtherPick[] = [...(others[index] || [])]
+    for (const pick of list) {
+      const versions = pick.variants?.length ? pick.variants.filter((item) => item.firing) : [pick]
+      let best: { chance: number; timing: number; odds: number; positions: number[] | null } | null = null
+      for (const version of versions) {
+        const odds = styleOddsFor(version.positions, style, table)
+        const chance = Math.round(version.chance * odds)
+        if (!best || chance > best.chance || (chance === best.chance && odds > best.odds)) best = { chance, timing: version.chance, odds, positions: version.positions ?? null }
+      }
+      if (best && (best.chance > 0 || (pick.possible && best.odds > 0))) {
+        kept.push({ ...pick, chance: best.chance, timingChance: best.timing, styleOdds: best.odds, positions: best.positions })
+        continue
+      }
+      const needs = best?.positions ? positionsText(best.positions) : 'its place'
+      missed.push({ skill: pick.skill, rarity: pick.rarity, category: pick.category, gametoraId: pick.gametoraId, horse: pick.horse, styles: pick.styles, rule: pick.rule, status: 'miss', reasons: [`needs ${needs}, rare for a ${style}`] })
+    }
+    outLists.push(kept)
+    outOthers.push(missed)
+  })
+  return { lists: outLists, others: outOthers }
+}
+
+/** "7% as a Front Runner (needs 6th)", for rows and the detail panel. */
+export function styleNote(pick: Pick<SkillPick, 'styleOdds' | 'positions'>, style: string) {
+  if (!style || pick.styleOdds == null || pick.styleOdds >= 1 || !pick.positions) return ''
+  return `${Math.round(pick.styleOdds * 100)}% fit for a ${style} (needs ${positionsText(pick.positions)})`
+}
+
 export type PickFilters = {
   query: string
   rarities: string[]
