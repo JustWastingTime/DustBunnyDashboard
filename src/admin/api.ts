@@ -128,6 +128,11 @@ export type SkillPick = {
   inheritedChance?: number | null
   /** Skills with more than one version of this effect (Mission: Triumph downhill / not): every version, scored. */
   variants?: SkillVariant[]
+  /** Champions Meet places (1–9) its position conditions allow, or null when it has none. */
+  positions?: number[] | null
+  /** Set by the page when a running style is picked: the timing % before style odds, and those odds (0–1). */
+  timingChance?: number
+  styleOdds?: number
   value: number | null
   description: string
   inherited: string
@@ -147,6 +152,7 @@ export type SkillVariant = {
   span: number
   inheritedSpan: number | null
   inheritedChance: number | null
+  positions?: number[] | null
 }
 export type CourseRow = { start: number; end: number; label: string }
 /** A speed or acceleration skill that isn't recommended on a course: it misses the window, or it doesn't work there at all. */

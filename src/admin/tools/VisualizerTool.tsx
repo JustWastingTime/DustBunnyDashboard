@@ -3,7 +3,7 @@ import { adminApi, type CatalogMap, type CatalogTourney, type SkillType, type Co
 import { skillIcon } from '../icons'
 import { SkillTip } from '../SkillTip'
 import './visualizer.css'
-import { STYLES, TYPE_LABEL, chanceSentence, chanceTitle, variantLabel, combineBrowse, combineOthers, combinePicks, filterPicks, firingShort, firingText, kindLabel, markerText, otherConditions, rarityLabel, type BrowseRow, type MultiPick, type OtherRow } from '../lib/skillPicks'
+import { DEFAULT_STYLE_ODDS, STYLES, TYPE_LABEL, applyStyleOdds, chanceSentence, chanceTitle, styleNote, variantLabel, combineBrowse, combineOthers, combinePicks, filterPicks, firingShort, firingText, kindLabel, markerText, otherConditions, rarityLabel, type BrowseRow, type MultiPick, type OtherRow } from '../lib/skillPicks'
 import { slopeProfile } from '../lib/elevation'
 
 type Rule = SkillPick['rule']
@@ -127,6 +127,8 @@ export function VisualizerTool() {
   // Skills that miss the window or don't work here stay out of the way until searched for or asked for.
   const [showRest, setShowRest] = useState(false)
   const [showWindows, setShowWindows] = useState(false)
+  const [showOdds, setShowOdds] = useState(false)
+  const [styleOdds, setStyleOdds] = useState<Record<string, number[]>>(DEFAULT_STYLE_ODDS)
   const [rarities, setRarities] = useState<string[]>([])
   const [style, setStyle] = useState('')
   const [minChance, setMinChance] = useState(0)
@@ -189,7 +191,15 @@ export function VisualizerTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantedMarkers])
 
-  const lists = useMemo(() => loaded.map((entry) => entry.data?.recommendations || []), [loaded])
+  // With a running style picked, each % is scaled by how often that style sits in the places
+  // the skill needs (G, 2026-12-16); picks it rarely meets join the misses.
+  const styled = useMemo(() => applyStyleOdds(
+    loaded.map((entry) => entry.data?.recommendations || []),
+    loaded.map((entry) => entry.data?.others || []),
+    style,
+    styleOdds,
+  ), [loaded, style, styleOdds])
+  const lists = styled.lists
   const combined = useMemo(() => combinePicks(lists, rule), [lists, rule])
   const browseLists = useMemo(() => loaded.map((entry) => entry.data?.browse || []), [loaded])
   const lengths = useMemo(() => loaded.map((entry) => entry.data?.timing.length || 0), [loaded])
@@ -208,7 +218,7 @@ export function VisualizerTool() {
     const filtered = filterPicks(tab === 'recovery' ? browseRecovery : browseAll, { query: search, rarities, style, minChance: 0 })
     return multi && everyCourse ? filtered.filter((row) => row.hits === slots.length) : filtered
   }, [tab, browseAll, browseRecovery, search, rarities, style, multi, everyCourse, slots.length])
-  const otherLists = useMemo(() => loaded.map((entry) => entry.data?.others || []), [loaded])
+  const otherLists = styled.others
   const shownOthers = useMemo(() => {
     const recommended = new Set(combined.map((pick) => pick.skill))
     return filterPicks(combineOthers(otherLists, rule, recommended), { query: search, rarities, style, minChance: 0 })
@@ -262,6 +272,10 @@ export function VisualizerTool() {
           {WINDOW_FIELDS.map((field) => <PercentField key={field.key} label={field.label} value={windows[field.key]} onChange={(value) => setWindows((w) => ({ ...w, [field.key]: value }))} />)}
           <button type="button" className="text-button" onClick={() => setWindows(DEFAULT_WINDOWS)}>Reset</button>
         </div>}
+        <button type="button" className="text-button viz-windows-toggle" aria-expanded={showOdds} onClick={() => setShowOdds((open) => !open)}>
+          Style odds{JSON.stringify(styleOdds) === JSON.stringify(DEFAULT_STYLE_ODDS) ? '' : ' (changed)'}
+        </button>
+        {showOdds && <StyleOddsTable table={styleOdds} onChange={setStyleOdds} />}
       </div>
     </div>
 
@@ -329,7 +343,7 @@ export function VisualizerTool() {
             <BrowseRowButton row={row} on={focusedName === row.skill} multi={multi} lateStart={loaded[0].data?.timing.lateStart ?? 0} onClick={() => setFocus({ kind: 'custom', skillName: row.skill })} />
           </li>)
           : shown.map((pick) => <li key={pick.key}>
-            <PickRow pick={pick} on={picked?.skill === pick.skill} multi={multi} lateStart={loaded[0].data?.timing.lateStart ?? 0} onClick={() => setFocus({ kind: 'pick', skill: pick.skill })} />
+            <PickRow pick={pick} on={picked?.skill === pick.skill} multi={multi} style={style} lateStart={loaded[0].data?.timing.lateStart ?? 0} onClick={() => setFocus({ kind: 'pick', skill: pick.skill })} />
           </li>)}
         {!loading && restCount > 0 && (openRest
           ? <>
@@ -345,7 +359,7 @@ export function VisualizerTool() {
           : <li><button type="button" className="viz-more" onClick={() => setShowRest(true)}>Show {restCount} more that {browsing ? "don't work here" : "miss or don't work here"}</button></li>)}
       </ol>
       <aside className="viz-detail">
-        {picked && <PickDetail pick={picked} courses={loaded.map((entry) => entry.data || null)} />}
+        {picked && <PickDetail pick={picked} style={style} courses={loaded.map((entry) => entry.data || null)} />}
         {focus && !picked && <CustomDetail entries={courseMarkers} labels={loaded.map((entry) => entry.data?.label || '')} multi={multi} types={focusedRow?.types} />}
         {!focus && <p className="muted">Pick a skill to see its effect and where it fires.</p>}
       </aside>
@@ -355,7 +369,7 @@ export function VisualizerTool() {
 }
 
 
-function PickRow({ pick, on, multi, lateStart, onClick }: { pick: MultiPick; on: boolean; multi: boolean; lateStart: number; onClick: () => void }) {
+function PickRow({ pick, on, multi, lateStart, style, onClick }: { pick: MultiPick; on: boolean; multi: boolean; lateStart: number; style: string; onClick: () => void }) {
   const icon = skillIcon(pick.category)
   const total = pick.perCourse.length
   return <button type="button" className={`viz-row${on ? ' on' : ''}`} aria-pressed={on} onClick={onClick}>
@@ -367,11 +381,11 @@ function PickRow({ pick, on, multi, lateStart, onClick }: { pick: MultiPick; on:
         ? <span className="viz-chips">{pick.perCourse.map((item, index) => <span key={index} className={`viz-chip${item ? (item.chance === 100 ? ' sure' : item.chance > 0 ? '' : ' maybe') : ' miss'}`} title={`Course ${index + 1}: ${item ? chanceTitle(item) : 'misses the window'}`}>
           {index + 1}: {item ? `${item.chance}%` : '—'}
         </span>)}</span>
-        : <small>{pick.pick.possible ? `Fires at ${firingShort(pick.pick.firing)} · can still land late` : firingText(pick.pick.firing, lateStart)}</small>}
+        : <small title={pick.pick.possible ? `Fires at ${firingShort(pick.pick.firing)} · can still land late` : firingText(pick.pick.firing, lateStart)}>{pick.pick.description}{style && styleNote(pick.pick, style) ? ` · ${styleNote(pick.pick, style)}` : ''}</small>}
     </span>
     {multi
       ? <span className={`viz-chance${pick.hits === total ? ' sure' : pick.hits ? '' : ' maybe'}`} title={`Lands in the window on ${pick.hits} of ${total} courses, ${pick.chance}% on average${pick.maybes ? `; can only land late on ${pick.maybes} more` : ''}`}>{pick.hits}/{total}</span>
-      : <span className={`viz-chance${pick.chance === 100 ? ' sure' : pick.chance > 0 ? '' : ' maybe'}`} title={chanceTitle(pick.pick)}>{pick.chance}%</span>}
+      : <span className={`viz-chance${pick.chance === 100 ? ' sure' : pick.chance > 0 ? '' : ' maybe'}`} title={[chanceTitle({ ...pick.pick, chance: pick.pick.timingChance ?? pick.pick.chance }), styleNote(pick.pick, style)].filter(Boolean).join(' × ')}>{pick.chance}%</span>}
   </button>
 }
 
@@ -389,7 +403,7 @@ function BrowseRowButton({ row, on, multi, lateStart, onClick }: { row: BrowseRo
         ? <span className="viz-chips">{row.perCourse.map((item, index) => <span key={index} className={`viz-chip neutral${item?.firing ? '' : ' miss'}`} title={item?.firing ? `Course ${index + 1}: ${firingText(item.firing, 0).replace(/, .*$/, '')}` : `Course ${index + 1}: doesn't work here`}>
           {index + 1}: {item?.firing ? firingShort(item.firing) : '—'}
         </span>)}</span>
-        : <small>{row.item.firing ? firingText(row.item.firing, lateStart) : `Doesn't work here: ${reasons.join(', ') || 'track mismatch'}`}</small>}
+        : <small title={row.item.firing ? firingText(row.item.firing, lateStart) : undefined}>{row.item.firing ? row.item.description : `Doesn't work here: ${reasons.join(', ') || 'track mismatch'}`}</small>}
     </span>
     {types}
   </button>
@@ -507,7 +521,7 @@ function CoursePicker({ course, number, catalog, shownMap, onChange, onRemove }:
 
 function OtherRowButton({ row, on, multi, onClick }: { row: OtherRow; on: boolean; multi: boolean; onClick: () => void }) {
   const icon = skillIcon(row.category)
-  const why = row.off ? `Doesn't work here: ${row.reasons.join(', ') || 'track mismatch'}` : 'Works here, but fires outside the window'
+  const why = row.off ? `Doesn't work here: ${row.reasons.join(', ') || 'track mismatch'}` : row.reasons.length ? `Fires in time, but ${row.reasons.join('; ')}` : 'Works here, but fires outside the window'
   return <button type="button" className={`viz-row viz-rest${on ? ' on' : ''}${row.off ? ' viz-off' : ''}`} aria-pressed={on} onClick={onClick} title={why}>
     {icon ? <img src={icon} alt="" width={28} height={28} loading="lazy" /> : <span className="icon-fallback" />}
     <span className="viz-row-main">
@@ -517,7 +531,7 @@ function OtherRowButton({ row, on, multi, onClick }: { row: OtherRow; on: boolea
         ? <span className="viz-chips">{row.perCourse.map((item, index) => <span key={index} className="viz-chip miss" title={`Course ${index + 1}: ${item?.status === 'off' ? "doesn't work here" : 'misses the window'}`}>
           {index + 1}: {item?.status === 'off' ? '✕' : 'miss'}
         </span>)}</span>
-        : <small>{row.off ? why : 'Fires outside the window'}</small>}
+        : <small>{row.off || row.reasons.length ? why : 'Fires outside the window'}</small>}
     </span>
     <span className="viz-chance maybe">{row.off ? 'Off' : 'Miss'}</span>
   </button>
@@ -673,7 +687,7 @@ function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPic
   </div>
 }
 
-function PickDetail({ pick, courses }: { pick: MultiPick; courses: Array<SkillPicks | null> }) {
+function PickDetail({ pick, courses, style }: { pick: MultiPick; courses: Array<SkillPicks | null>; style: string }) {
   const first = pick.pick
   const others = otherConditions(first)
   const multi = courses.length > 1
@@ -699,13 +713,14 @@ function PickDetail({ pick, courses }: { pick: MultiPick; courses: Array<SkillPi
             <span>
               <b>{courses[index]?.label || `Course ${index + 1}`}</b>
               <small>{item
-                ? `${firingText(item.firing, courses[index]?.timing.lateStart ?? 0)}. ${chanceSentence(item)}.`
+                ? `${firingText(item.firing, courses[index]?.timing.lateStart ?? 0)}. ${chanceSentence({ ...item, chance: item.timingChance ?? item.chance })}.`
                 : 'Doesn’t land in the window here (fires elsewhere, or not on this course).'}</small>
             </span>
           </li>)}
         </ul>
       </>
-      : <p>{firingText(first.firing, courses[0]?.timing.lateStart ?? 0)}. {chanceSentence(first)}.</p>}
+      : <p>{firingText(first.firing, courses[0]?.timing.lateStart ?? 0)}. {chanceSentence({ ...first, chance: first.timingChance ?? first.chance })}.</p>}
+    {style && styleNote(first, style) && <p>{`Timing ${first.timingChance ?? first.chance}% × ${styleNote(first, style)} = ${first.chance}%.`}</p>}
     {others.length > 0 && <>
       <p className="viz-label">Also needs</p>
       <ul className="viz-conds">{others.map((line) => <li key={line}>{line}</li>)}</ul>
@@ -730,6 +745,26 @@ function VariantList({ pick, lateStart, showFiring }: { pick: SkillPick; lateSta
         : 'Doesn’t fire on this course.'}</p>}
     </li>)}
   </ol>
+}
+
+/** Percent of the time each style is in each place; rows don't need to add up to 100. */
+function StyleOddsTable({ table, onChange }: { table: Record<string, number[]>; onChange: (table: Record<string, number[]>) => void }) {
+  const set = (style: string, index: number, value: number) =>
+    onChange({ ...table, [style]: table[style].map((item, at) => at === index ? value : item) })
+  return <div className="viz-odds">
+    <table>
+      <thead><tr><th scope="col">Place</th>{table[STYLES[0]].map((_, index) => <th key={index} scope="col">{index + 1}</th>)}</tr></thead>
+      <tbody>
+        {STYLES.map((style) => <tr key={style}>
+          <th scope="row">{style}</th>
+          {table[style].map((value, index) => <td key={index}>
+            <input type="number" min={0} max={100} step={1} value={value} aria-label={`${style}, place ${index + 1}, percent`} onChange={(event) => set(style, index, Math.max(0, Math.min(100, Number(event.target.value) || 0)))} />
+          </td>)}
+        </tr>)}
+      </tbody>
+    </table>
+    <button type="button" className="text-button" onClick={() => onChange(DEFAULT_STYLE_ODDS)}>Reset</button>
+  </div>
 }
 
 function CustomDetail({ entries, labels, multi, types }: { entries: Array<Loaded<SkillMarkers>>; labels: string[]; multi: boolean; types?: SkillType[] }) {
