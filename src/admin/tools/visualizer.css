@@ -90,6 +90,18 @@
 .admin-shell .viz-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 0 .2rem; min-height: 2.6rem; font-weight: 600; }
 .admin-shell .viz-tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
 .admin-shell .viz-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Recovery and All list skills without a %, so they sit apart from the recommendation tabs. */
+.admin-shell .viz-tabs button.viz-tab-split { margin-left: auto; }
+.viz-browse-note { margin: 0; font-size: .85rem; }
+.viz-chip.neutral { color: var(--ink); }
+.viz-types { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem; max-width: 11rem; }
+.viz-type { font-size: .68rem; font-weight: 700; padding: .1rem .45rem; border-radius: 999px; white-space: nowrap; border: 1px solid transparent; }
+.viz-type.t-accel { color: #ffd166; background: rgba(255, 209, 102, .12); border-color: rgba(255, 209, 102, .4); }
+.viz-type.t-current { color: #f4a3c0; background: rgba(244, 163, 192, .12); border-color: rgba(244, 163, 192, .4); }
+.viz-type.t-target { color: #8fc1ff; background: rgba(143, 193, 255, .12); border-color: rgba(143, 193, 255, .4); }
+.viz-type.t-recovery { color: #5ee0a0; background: rgba(94, 224, 160, .12); border-color: rgba(94, 224, 160, .4); }
+.viz-type.t-debuff { color: #ff8a8a; background: rgba(229, 72, 77, .14); border-color: rgba(229, 72, 77, .45); }
+.viz-type.t-other { color: var(--muted); background: var(--surface-2); border-color: var(--line); }
 .viz-page .table-toolbar select { flex: 0 0 auto; width: auto; background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .5rem; color: var(--ink); }
 
 .viz-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1rem; align-items: start; }
@@ -136,6 +148,11 @@
   .viz-picker-hint { padding-top: 0; }
   .viz-m { display: none; }
   .viz-verdict { margin-left: 0; }
-  .viz-tabs { gap: .9rem; flex-wrap: nowrap; }
+  .viz-tabs { gap: .9rem; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .admin-shell .viz-tabs button { white-space: nowrap; }
+  .admin-shell .viz-tabs button.viz-tab-split { margin-left: 0; }
+  /* Under the name on phones, so names aren't cut short. */
+  .admin-shell .viz-row:has(> .viz-types) { grid-template-columns: 28px minmax(0, 1fr); row-gap: .3rem; }
+  .viz-row > .viz-types { grid-column: 2; max-width: none; justify-content: flex-start; }
   .admin-shell .viz-tabs button { font-size: .85rem; padding: 0; }
 }

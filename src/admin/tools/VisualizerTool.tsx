@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { adminApi, type CatalogMap, type CatalogTourney, type CourseCatalog, type CourseQuery, type SkillMarker, type SkillMarkers, type SkillPick, type SkillPicks } from '../api'
+import { adminApi, type CatalogMap, type CatalogTourney, type SkillType, type CourseCatalog, type CourseQuery, type SkillMarker, type SkillMarkers, type SkillPick, type SkillPicks } from '../api'
 import { skillIcon } from '../icons'
 import { SkillField, SkillTip } from '../SkillTip'
 import './visualizer.css'
-import { STYLES, combinePicks, filterPicks, firingText, kindLabel, markerText, otherConditions, rarityLabel, reachText, type MultiPick } from '../lib/skillPicks'
+import { STYLES, TYPE_LABEL, combineBrowse, combinePicks, filterPicks, firingShort, firingText, kindLabel, markerText, otherConditions, rarityLabel, reachText, type BrowseRow, type MultiPick } from '../lib/skillPicks'
 import { slopeProfile } from '../lib/elevation'
 
 type Rule = SkillPick['rule']
+/** The rule tabs recommend with a %; All and Recovery just list what works on the course (G, 2026-12-15). */
+type Tab = Rule | 'recovery' | 'all'
 /** Where a course comes from (G, 2026-12-15): Champions Meet, League of Heroes, a tourney race or any course. */
 type EventKind = 'cm' | 'loh' | 'tourney' | 'custom'
 type CourseChoice = { id: number; event: EventKind; cmNumber: string; lohNumber: string; tourneyId: string; category: string; mapQuery: string }
@@ -33,6 +35,11 @@ const RULES: Array<{ rule: Rule; label: string }> = [
   { rule: 'current', label: 'Current speed' },
   { rule: 'target', label: 'Target speed' },
 ]
+const TABS: Array<{ tab: Tab; label: string }> = [...RULES.map((item) => ({ tab: item.rule as Tab, label: item.label })), { tab: 'recovery', label: 'Recovery' }, { tab: 'all', label: 'All' }]
+
+function isRule(tab: Tab): tab is Rule {
+  return tab === 'accel' || tab === 'current' || tab === 'target'
+}
 const WINDOW_LABEL: Record<Rule, string> = { accel: 'Accel window', current: 'Current speed window', target: 'Target speed window' }
 const SLOPE_COLORS: Record<string, string> = { flat: '#8DB86A', uphill: '#E89548', downhill: '#C49AA8' }
 
@@ -102,7 +109,11 @@ export function VisualizerTool() {
   const [windows, setWindows] = useState<Windows>(DEFAULT_WINDOWS)
   const [results, setResults] = useState<Record<string, Loaded<SkillPicks>>>({})
   const [catalogError, setCatalogError] = useState('')
+  const [tab, setTab] = useState<Tab>('accel')
+  // The rule tabs' recommendations; on All and Recovery the last rule is kept but not shown.
   const [rule, setRule] = useState<Rule>('accel')
+  const browsing = !isRule(tab)
+  const pickTab = (next: Tab) => { setTab(next); if (isRule(next)) setRule(next) }
   const [query, setQuery] = useState('')
   const [rarities, setRarities] = useState<string[]>([])
   const [style, setStyle] = useState('')
@@ -146,7 +157,7 @@ export function VisualizerTool() {
   const multi = slots.length > 1
 
   // A recommendation is only meaningful for the tab it came from.
-  useEffect(() => { setFocus((current) => current?.kind === 'pick' ? null : current) }, [rule])
+  useEffect(() => { setFocus((current) => current?.kind === 'pick' ? null : current) }, [tab])
 
   const focusKey = focus ? (focus.kind === 'pick' ? `pick:${focus.skill}` : `custom:${focus.skillName || JSON.stringify(focus.skill)}`) : ''
   const markerKey = (slot: Slot) => `${focusKey}|${courseKey(slot.params)}`
@@ -168,11 +179,25 @@ export function VisualizerTool() {
 
   const lists = useMemo(() => loaded.map((entry) => entry.data?.recommendations || []), [loaded])
   const combined = useMemo(() => combinePicks(lists, rule), [lists, rule])
-  const counts = useMemo(() => Object.fromEntries(RULES.map(({ rule: item }) => [item, combinePicks(lists, item).length])) as Record<Rule, number>, [lists])
+  const browseLists = useMemo(() => loaded.map((entry) => entry.data?.browse || []), [loaded])
+  const lengths = useMemo(() => loaded.map((entry) => entry.data?.timing.length || 0), [loaded])
+  const browseAll = useMemo(() => combineBrowse(browseLists, lengths), [browseLists, lengths])
+  const browseRecovery = useMemo(() => combineBrowse(browseLists, lengths, 'recovery'), [browseLists, lengths])
+  const counts = useMemo(() => ({
+    ...Object.fromEntries(RULES.map(({ rule: item }) => [item, combinePicks(lists, item).length])),
+    recovery: browseRecovery.length,
+    all: browseAll.length,
+  }) as Record<Tab, number>, [lists, browseAll, browseRecovery])
   const shown = useMemo(() => {
     const filtered = filterPicks(combined, { query, rarities, style, minChance })
     return multi && everyCourse ? filtered.filter((pick) => pick.hits === slots.length) : filtered
   }, [combined, query, rarities, style, minChance, multi, everyCourse, slots.length])
+  const shownBrowse = useMemo(() => {
+    const filtered = filterPicks(tab === 'recovery' ? browseRecovery : browseAll, { query, rarities, style, minChance: 0 })
+    return multi && everyCourse ? filtered.filter((row) => row.hits === slots.length) : filtered
+  }, [tab, browseAll, browseRecovery, query, rarities, style, multi, everyCourse, slots.length])
+  const focusedName = focus?.kind === 'custom' ? focus.skillName || '' : ''
+  const focusedRow = focusedName ? browseAll.find((row) => row.skill === focusedName) || null : null
 
   const picked = focus?.kind === 'pick' ? combined.find((pick) => pick.skill === focus.skill) || null : null
   const courseMarkers = slots.map((slot) => focus ? markerCache[markerKey(slot)] || {} : {})
@@ -230,20 +255,25 @@ export function VisualizerTool() {
           <strong>{data.label}</strong>
           <span className="muted">{[data.track?.distance_meters || `${data.timing.length}m`, data.track?.terrain, data.track?.distance_type, data.track?.direction].filter(Boolean).join(' · ')}</span>
           {[data.track?.season, data.track?.weather, data.track?.ground].some(Boolean) && <span className="viz-conditions">{[data.track?.season, data.track?.weather, data.track?.ground].filter(Boolean).join(' · ')}</span>}
-          {multi && focus?.kind === 'pick' && <span className={`viz-verdict${coursePick ? (coursePick.chance === 100 ? ' sure' : coursePick.chance > 0 ? '' : ' maybe') : ' miss'}`}>
+          {multi && focus?.kind === 'pick' && !browsing && <span className={`viz-verdict${coursePick ? (coursePick.chance === 100 ? ' sure' : coursePick.chance > 0 ? '' : ' maybe') : ' miss'}`}>
             {coursePick ? (coursePick.chance > 0 ? `In window ${coursePick.chance}%` : 'Only if it fires late') : 'Misses the window'}
           </span>}
         </div>
-        <CourseBars data={data} rule={rule} pick={coursePick} markers={marks.data?.markers || null} markerError={marks.error || (marks.data?.doesNotWork ? `Doesn't work here: ${marks.data.reasons.join(', ') || 'track mismatch'}` : '')} />
-        <RuleText data={data} rule={rule} compact={multi} />
+        <CourseBars data={data} rule={browsing ? null : rule} pick={browsing ? null : coursePick} markers={marks.data?.markers || null} markerError={marks.error || (marks.data?.doesNotWork ? `Doesn't work here: ${marks.data.reasons.join(', ') || 'track mismatch'}` : '')} />
+        {browsing
+          ? <p className="viz-rules">Late race starts at <b>{data.timing.lateStart}m</b>.{multi ? '' : ' Click a skill to see where it fires on the bars.'}</p>
+          : <RuleText data={data} rule={rule} compact={multi} />}
       </div>
     })}
 
-    <div className="viz-tabs" role="tablist" aria-label="Recommendation rule">
-      {RULES.map((item) => <button key={item.rule} type="button" role="tab" aria-selected={rule === item.rule} className={rule === item.rule ? 'on' : ''} onClick={() => setRule(item.rule)}>
-        {item.label} <span className="muted">{loading ? '' : counts[item.rule]}</span>
+    <div className="viz-tabs" role="tablist" aria-label="Skill type">
+      {TABS.map((item) => <button key={item.tab} type="button" role="tab" aria-selected={tab === item.tab} className={`${tab === item.tab ? 'on' : ''}${item.tab === 'recovery' ? ' viz-tab-split' : ''}`} onClick={() => pickTab(item.tab)}>
+        {item.label} <span className="muted">{loading ? '' : counts[item.tab]}</span>
       </button>)}
     </div>
+    {browsing && <p className="muted viz-browse-note">{tab === 'recovery'
+      ? 'Every recovery skill that works on this course, by where it fires. No % here: recovery is about when you run out of HP, not the late-race window.'
+      : 'Every skill that works on this course, by where it fires, with what it does. Use the other tabs for late-race recommendations.'}</p>}
 
     <div className="table-toolbar">
       <input type="search" placeholder="Search skill or uma" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search skills" />
@@ -256,29 +286,33 @@ export function VisualizerTool() {
         <option value="">Any running style</option>
         {STYLES.map((item) => <option key={item} value={item}>{item}</option>)}
       </select>
-      <select value={minChance} onChange={(event) => setMinChance(Number(event.target.value))} aria-label="Chance">
+      {!browsing && <select value={minChance} onChange={(event) => setMinChance(Number(event.target.value))} aria-label="Chance">
         <option value={0}>Any chance</option>
         <option value={1}>Hide 0% (only if it fires late)</option>
         <option value={50}>{multi ? 'Average 50% or better' : '50% or better'}</option>
         <option value={100}>{multi ? 'Always lands on every course' : 'Always lands'}</option>
-      </select>
+      </select>}
       {multi && <select value={everyCourse ? 'all' : 'any'} onChange={(event) => setEveryCourse(event.target.value === 'all')} aria-label="Courses">
         <option value="any">On any course</option>
-        <option value="all">On every course</option>
+        <option value="all">{browsing ? 'Works on every course' : 'On every course'}</option>
       </select>}
-      <span className="table-count muted">{loading ? 'Loading…' : `${shown.length} skills`}</span>
+      <span className="table-count muted">{loading ? 'Loading…' : `${browsing ? shownBrowse.length : shown.length} skills`}</span>
     </div>
 
     <div className="viz-desk">
       <ol className="viz-list">
-        {!loading && !shown.length && <li className="muted viz-empty">No skills match {multi ? 'on these courses' : 'on this course'} with those filters.</li>}
-        {shown.map((pick) => <li key={pick.key}>
-          <PickRow pick={pick} on={picked?.skill === pick.skill} multi={multi} lateStart={loaded[0].data?.timing.lateStart ?? 0} onClick={() => setFocus({ kind: 'pick', skill: pick.skill })} />
-        </li>)}
+        {!loading && !(browsing ? shownBrowse : shown).length && <li className="muted viz-empty">No skills match {multi ? 'on these courses' : 'on this course'} with those filters.</li>}
+        {browsing
+          ? shownBrowse.slice(0, 300).map((row) => <li key={row.key}>
+            <BrowseRowButton row={row} on={focusedName === row.skill} multi={multi} lateStart={loaded[0].data?.timing.lateStart ?? 0} onClick={() => setFocus({ kind: 'custom', skillName: row.skill })} />
+          </li>)
+          : shown.map((pick) => <li key={pick.key}>
+            <PickRow pick={pick} on={picked?.skill === pick.skill} multi={multi} lateStart={loaded[0].data?.timing.lateStart ?? 0} onClick={() => setFocus({ kind: 'pick', skill: pick.skill })} />
+          </li>)}
       </ol>
       <aside className="viz-detail">
         {picked && <PickDetail pick={picked} courses={loaded.map((entry) => entry.data || null)} />}
-        {focus && !picked && <CustomDetail entries={courseMarkers} labels={loaded.map((entry) => entry.data?.label || '')} multi={multi} />}
+        {focus && !picked && <CustomDetail entries={courseMarkers} labels={loaded.map((entry) => entry.data?.label || '')} multi={multi} types={focusedRow?.types} />}
         {!focus && <p className="muted">Click a skill to see its effect and conditions. Where it fires shows on the course bars above.</p>}
       </aside>
     </div>
@@ -319,6 +353,24 @@ function PickRow({ pick, on, multi, lateStart, onClick }: { pick: MultiPick; on:
     {multi
       ? <span className={`viz-chance${pick.hits === total ? ' sure' : pick.hits ? '' : ' maybe'}`} title={`Lands in the window on ${pick.hits} of ${total} courses, ${pick.chance}% on average${pick.maybes ? `; can only land late on ${pick.maybes} more` : ''}`}>{pick.hits}/{total}</span>
       : <span className={`viz-chance${pick.chance === 100 ? ' sure' : pick.chance > 0 ? '' : ' maybe'}`} title={pick.chance > 0 ? 'Chance the skill fires inside the window' : 'Usually fires before the window; only lands if its other conditions are met late'}>{pick.chance}%</span>}
+  </button>
+}
+
+function BrowseRowButton({ row, on, multi, lateStart, onClick }: { row: BrowseRow; on: boolean; multi: boolean; lateStart: number; onClick: () => void }) {
+  const icon = skillIcon(row.category)
+  const types = <span className="viz-types">{row.types.map((type) => <span key={type} className={`viz-type t-${type}`}>{TYPE_LABEL[type]}</span>)}</span>
+  return <button type="button" className={`viz-row${on ? ' on' : ''}`} aria-pressed={on} onClick={onClick}>
+    {icon ? <img src={icon} alt="" width={28} height={28} loading="lazy" /> : <span className="icon-fallback" />}
+    <span className="viz-row-main">
+      <strong>{row.skill}</strong>
+      <small>{[rarityLabel(row.rarity), row.horse, row.styles.join(' / ')].filter(Boolean).join(' · ')}</small>
+      {multi
+        ? <span className="viz-chips">{row.perCourse.map((item, index) => <span key={index} className={`viz-chip neutral${item ? '' : ' miss'}`} title={item ? `Course ${index + 1}: ${firingText(item.firing, 0).replace(/, .*$/, '')}` : `Course ${index + 1}: doesn't work here`}>
+          {index + 1}: {item ? firingShort(item.firing) : '—'}
+        </span>)}</span>
+        : <small>{firingText(row.item.firing, lateStart)}</small>}
+    </span>
+    {types}
   </button>
 }
 
@@ -496,14 +548,15 @@ function SlopeProfile({ data }: { data: SkillPicks }) {
   </svg>
 }
 
-function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPicks; rule: Rule; pick: SkillPick | null; markers: SkillMarker[] | null; markerError: string }) {
+/** `rule` null (All and Recovery tabs) leaves out the window row. */
+function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPicks; rule: Rule | null; pick: SkillPick | null; markers: SkillMarker[] | null; markerError: string }) {
   const { length, lateStart } = data.timing
-  const window = pick?.window || data.ruleWindows[rule]
+  const window = rule ? pick?.window || data.ruleWindows[rule] : null
   const boxes = (markers || []).filter((marker): marker is Extract<SkillMarker, { type: 'box' }> => marker.type === 'box')
   const lines = (markers || []).filter((marker): marker is Extract<SkillMarker, { type: 'line' }> => marker.type === 'line')
   // The effect runs on from where the recommended pick fires.
   const carryFrom = pick?.firing.mode === 'point' ? pick.firing.at : null
-  const windowLabel = WINDOW_LABEL[rule]
+  const windowLabel = rule ? WINDOW_LABEL[rule] : ''
   const hasPre = boxes.some((box) => box.behavior === 'precondition')
   const hasRandom = boxes.some((box) => box.behavior === 'random')
   const hasAsap = boxes.some((box) => box.behavior !== 'random' && box.behavior !== 'precondition') || lines.length > 0
@@ -536,11 +589,13 @@ function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPic
       })}
       {guides}
     </div>
-    <span className="viz-bar-label">Window</span>
-    <div className="viz-bar viz-bar-thin viz-window-row">
-      {window && <span className="viz-window" style={span(window.start, window.end, length)} title={`${windowLabel} ${Math.round(window.start)}–${Math.round(window.end)}m`} />}
-      {guides}
-    </div>
+    {rule && <>
+      <span className="viz-bar-label">Window</span>
+      <div className="viz-bar viz-bar-thin viz-window-row">
+        {window && <span className="viz-window" style={span(window.start, window.end, length)} title={`${windowLabel} ${Math.round(window.start)}–${Math.round(window.end)}m`} />}
+        {guides}
+      </div>
+    </>}
     <span className="viz-bar-label">Skill</span>
     <div className="viz-bar viz-lane">
       {boxes.map((box) => <span key={`${box.behavior}-${box.start}-${box.effects.join()}`} className={`viz-mark b-${box.behavior === 'random' ? 'random' : box.behavior === 'precondition' ? 'pre' : 'asap'}`} style={span(box.start, box.end, length)} title={markerText(box)} />)}
@@ -608,7 +663,7 @@ function PickDetail({ pick, courses }: { pick: MultiPick; courses: Array<SkillPi
   </div>
 }
 
-function CustomDetail({ entries, labels, multi }: { entries: Array<Loaded<SkillMarkers>>; labels: string[]; multi: boolean }) {
+function CustomDetail({ entries, labels, multi, types }: { entries: Array<Loaded<SkillMarkers>>; labels: string[]; multi: boolean; types?: SkillType[] }) {
   const ready = entries.find((entry) => entry.data)?.data
   const error = entries.find((entry) => entry.error)?.error
   if (!ready) return error ? <p className="notice error">{error}</p> : <p className="muted">Loading skill…</p>
@@ -617,7 +672,7 @@ function CustomDetail({ entries, labels, multi }: { entries: Array<Loaded<SkillM
     <div className="viz-detail-head">
       <SkillTip name={skill.name}><strong>{skill.name}</strong></SkillTip>
     </div>
-    <p className="muted">{[rarityLabel(skill.rarity), skill.category].filter(Boolean).join(' · ')}</p>
+    <p className="muted">{[rarityLabel(skill.rarity), types?.length ? types.map((type) => TYPE_LABEL[type]).join(' + ') : skill.category].filter(Boolean).join(' · ')}</p>
     {skill.description && <p>{skill.description}</p>}
     {entries.map((entry, index) => {
       const markers = entry.data

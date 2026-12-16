@@ -1,4 +1,4 @@
-import type { Firing, SkillMarker, SkillPick } from '../api'
+import type { BrowseSkill, Firing, SkillMarker, SkillPick, SkillType } from '../api'
 
 export const STYLES = ['Front Runner', 'Pace Chaser', 'Late Surger', 'End Closer'] as const
 
@@ -9,7 +9,8 @@ export type PickFilters = {
   minChance: number
 }
 
-type Filterable = Pick<SkillPick, 'skill' | 'horse' | 'rarity' | 'styles' | 'chance'>
+/** Skills on the All and Recovery tabs have no chance, so the chance filter passes them. */
+type Filterable = Pick<SkillPick, 'skill' | 'horse' | 'rarity' | 'styles'> & { chance?: number }
 
 /** A skill locked to running styles is kept only when the chosen style is one of them. */
 export function filterPicks<T extends Filterable>(picks: T[], filters: PickFilters) {
@@ -17,7 +18,7 @@ export function filterPicks<T extends Filterable>(picks: T[], filters: PickFilte
   return picks.filter((pick) => {
     if (filters.rarities.length && !filters.rarities.includes(pick.rarity)) return false
     if (filters.style && pick.styles.length && !pick.styles.includes(filters.style)) return false
-    if (pick.chance < filters.minChance) return false
+    if (pick.chance != null && pick.chance < filters.minChance) return false
     if (q && !`${pick.skill} ${pick.horse || ''}`.toLowerCase().includes(q)) return false
     return true
   })
@@ -140,5 +141,70 @@ export function combinePicks(lists: SkillPick[][], rule: SkillPick['rule']): Mul
     || b.maybes - a.maybes
     || (RARITY_ORDER[a.rarity] ?? 9) - (RARITY_ORDER[b.rarity] ?? 9)
     || (b.pick.value ?? 0) - (a.pick.value ?? 0)
+    || a.skill.localeCompare(b.skill))
+}
+
+export const TYPE_LABEL: Record<SkillType, string> = {
+  accel: 'Acceleration',
+  current: 'Current speed',
+  target: 'Target speed',
+  recovery: 'Recovery',
+  debuff: 'Debuff',
+  other: 'Other',
+}
+
+/** Short "where it fires" for list chips: "1067m" or "random 800–1200m". */
+export function firingShort(firing: Firing) {
+  if (firing.mode === 'point') return meters(firing.at)
+  const first = firing.ranges[0]
+  return `random ${Math.round(first.start)}–${meters(firing.ranges[firing.ranges.length - 1].end)}`
+}
+
+/** One skill on the All or Recovery tab across every course. `perCourse[i]` is null where it doesn't work. */
+export type BrowseRow = {
+  key: string
+  skill: string
+  rarity: string
+  category: string
+  horse: string | null
+  styles: string[]
+  types: SkillType[]
+  item: BrowseSkill
+  perCourse: Array<BrowseSkill | null>
+  /** How many courses it works on. */
+  hits: number
+}
+
+/**
+ * Merge each course's skill list for the All (or Recovery) tab. Skills that work on more
+ * courses come first, then by where they fire (share of the first course it works on).
+ */
+export function combineBrowse(lists: BrowseSkill[][], lengths: number[], only?: SkillType): BrowseRow[] {
+  const byName = new Map<string, BrowseRow>()
+  lists.forEach((list, index) => {
+    for (const item of list) {
+      if (only && !item.types.includes(only)) continue
+      let row = byName.get(item.skill)
+      if (!row) {
+        row = { key: `${item.skill}-browse`, skill: item.skill, rarity: item.rarity, category: item.category, horse: item.horse, styles: item.styles, types: item.types, item, perCourse: lists.map(() => null), hits: 0 }
+        byName.set(item.skill, row)
+      }
+      row.perCourse[index] = item
+    }
+  })
+  const firstAt = (row: BrowseRow) => {
+    const index = row.perCourse.findIndex(Boolean)
+    const item = row.perCourse[index] as BrowseSkill
+    const at = item.firing.mode === 'point' ? item.firing.at : item.firing.ranges[0].start
+    return at / Math.max(1, lengths[index] || 1)
+  }
+  const rows = [...byName.values()]
+  for (const row of rows) {
+    row.hits = row.perCourse.filter(Boolean).length
+    row.item = row.perCourse.find(Boolean) as BrowseSkill
+  }
+  return rows.sort((a, b) => b.hits - a.hits
+    || firstAt(a) - firstAt(b)
+    || (RARITY_ORDER[a.rarity] ?? 9) - (RARITY_ORDER[b.rarity] ?? 9)
     || a.skill.localeCompare(b.skill))
 }
