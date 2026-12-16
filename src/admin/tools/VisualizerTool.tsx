@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { adminApi, type CatalogMap, type CatalogTourney, type SkillType, type CourseCatalog, type CourseQuery, type SkillMarker, type SkillMarkers, type SkillPick, type SkillPicks } from '../api'
 import { skillIcon } from '../icons'
-import { SkillField, SkillTip } from '../SkillTip'
+import { SkillTip } from '../SkillTip'
 import './visualizer.css'
-import { STYLES, TYPE_LABEL, combineBrowse, combinePicks, filterPicks, firingShort, firingText, kindLabel, markerText, otherConditions, rarityLabel, reachText, type BrowseRow, type MultiPick } from '../lib/skillPicks'
+import { STYLES, TYPE_LABEL, combineBrowse, combineOthers, combinePicks, filterPicks, firingShort, firingText, kindLabel, markerText, otherConditions, rarityLabel, reachText, type BrowseRow, type MultiPick, type OtherRow } from '../lib/skillPicks'
 import { slopeProfile } from '../lib/elevation'
 
 type Rule = SkillPick['rule']
@@ -115,6 +115,10 @@ export function VisualizerTool() {
   const browsing = !isRule(tab)
   const pickTab = (next: Tab) => { setTab(next); if (isRule(next)) setRule(next) }
   const [query, setQuery] = useState('')
+  const search = useDeferredValue(query)
+  // Skills that miss the window or don't work here stay out of the way until searched for or asked for.
+  const [showRest, setShowRest] = useState(false)
+  const [showWindows, setShowWindows] = useState(false)
   const [rarities, setRarities] = useState<string[]>([])
   const [style, setStyle] = useState('')
   const [minChance, setMinChance] = useState(0)
@@ -189,13 +193,24 @@ export function VisualizerTool() {
     all: browseAll.length,
   }) as Record<Tab, number>, [lists, browseAll, browseRecovery])
   const shown = useMemo(() => {
-    const filtered = filterPicks(combined, { query, rarities, style, minChance })
+    const filtered = filterPicks(combined, { query: search, rarities, style, minChance })
     return multi && everyCourse ? filtered.filter((pick) => pick.hits === slots.length) : filtered
-  }, [combined, query, rarities, style, minChance, multi, everyCourse, slots.length])
+  }, [combined, search, rarities, style, minChance, multi, everyCourse, slots.length])
   const shownBrowse = useMemo(() => {
-    const filtered = filterPicks(tab === 'recovery' ? browseRecovery : browseAll, { query, rarities, style, minChance: 0 })
+    const filtered = filterPicks(tab === 'recovery' ? browseRecovery : browseAll, { query: search, rarities, style, minChance: 0 })
     return multi && everyCourse ? filtered.filter((row) => row.hits === slots.length) : filtered
-  }, [tab, browseAll, browseRecovery, query, rarities, style, multi, everyCourse, slots.length])
+  }, [tab, browseAll, browseRecovery, search, rarities, style, multi, everyCourse, slots.length])
+  const otherLists = useMemo(() => loaded.map((entry) => entry.data?.others || []), [loaded])
+  const shownOthers = useMemo(() => {
+    const recommended = new Set(combined.map((pick) => pick.skill))
+    return filterPicks(combineOthers(otherLists, rule, recommended), { query: search, rarities, style, minChance: 0 })
+  }, [otherLists, rule, combined, search, rarities, style])
+  // The main list, and what's left: misses and skills that don't work here.
+  const mainBrowse = shownBrowse.filter((row) => row.hits > 0)
+  const restBrowse = shownBrowse.filter((row) => row.hits === 0)
+  const restCount = browsing ? restBrowse.length : shownOthers.length
+  const openRest = showRest || search.trim().length > 0
+  const mainCount = browsing ? mainBrowse.length : shown.length
   const focusedName = focus?.kind === 'custom' ? focus.skillName || '' : ''
   const focusedRow = focusedName ? browseAll.find((row) => row.skill === focusedName) || null : null
 
@@ -211,7 +226,7 @@ export function VisualizerTool() {
   return <section className="admin-grid viz-page">
     <div>
       <h1>Skill visualizer</h1>
-      <p className="muted">Pick a course to see which speed and acceleration skills fire at the right time for the late race. Add more courses to find skills that work on all of them, for tournaments that use one uma on several courses. Click a skill to see where it fires.</p>
+      <p className="muted">Which skills fire at the right time for the late race.</p>
     </div>
     {errors.map((text) => <p key={text} className="notice error">{text}</p>)}
 
@@ -232,9 +247,15 @@ export function VisualizerTool() {
       })}
       <div className="viz-picker-foot">
         {courses.length < MAX_COURSES && <button type="button" className="add-row" onClick={() => setCourses((list) => [...list, newCourse()])}>+ Add course</button>}
-        <PercentField label="Target speed before" value={windows.target} onChange={(target) => setWindows((w) => ({ ...w, target }))} />
-        <PercentField label="Accel & current before" value={windows.accelBefore} onChange={(accelBefore) => setWindows((w) => ({ ...w, accelBefore }))} />
-        <PercentField label="Accel & current after" value={windows.accelAfter} onChange={(accelAfter) => setWindows((w) => ({ ...w, accelAfter }))} />
+        <button type="button" className="text-button viz-windows-toggle" aria-expanded={showWindows} onClick={() => setShowWindows((open) => !open)}>
+          Window sizes{windowsKey === `${DEFAULT_WINDOWS.target}/${DEFAULT_WINDOWS.accelBefore}/${DEFAULT_WINDOWS.accelAfter}` ? '' : ' (changed)'}
+        </button>
+        {showWindows && <div className="viz-windows">
+          <PercentField label="Target speed before" value={windows.target} onChange={(target) => setWindows((w) => ({ ...w, target }))} />
+          <PercentField label="Accel & current before" value={windows.accelBefore} onChange={(accelBefore) => setWindows((w) => ({ ...w, accelBefore }))} />
+          <PercentField label="Accel & current after" value={windows.accelAfter} onChange={(accelAfter) => setWindows((w) => ({ ...w, accelAfter }))} />
+          <button type="button" className="text-button" onClick={() => setWindows(DEFAULT_WINDOWS)}>Reset</button>
+        </div>}
       </div>
     </div>
 
@@ -260,9 +281,6 @@ export function VisualizerTool() {
           </span>}
         </div>
         <CourseBars data={data} rule={browsing ? null : rule} pick={browsing ? null : coursePick} markers={marks.data?.markers || null} markerError={marks.error || (marks.data?.doesNotWork ? `Doesn't work here: ${marks.data.reasons.join(', ') || 'track mismatch'}` : '')} />
-        {browsing
-          ? <p className="viz-rules">Late race starts at <b>{data.timing.lateStart}m</b>.{multi ? '' : ' Click a skill to see where it fires on the bars.'}</p>
-          : <RuleText data={data} rule={rule} compact={multi} />}
       </div>
     })}
 
@@ -271,9 +289,7 @@ export function VisualizerTool() {
         {item.label} <span className="muted">{loading ? '' : counts[item.tab]}</span>
       </button>)}
     </div>
-    {browsing && <p className="muted viz-browse-note">{tab === 'recovery'
-      ? 'Every recovery skill that works on this course, by where it fires. No % here: recovery is about when you run out of HP, not the late-race window.'
-      : 'Every skill that works on this course, by where it fires, with what it does. Use the other tabs for late-race recommendations.'}</p>}
+
 
     <div className="table-toolbar">
       <input type="search" placeholder="Search skill or uma" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search skills" />
@@ -296,45 +312,42 @@ export function VisualizerTool() {
         <option value="any">On any course</option>
         <option value="all">{browsing ? 'Works on every course' : 'On every course'}</option>
       </select>}
-      <span className="table-count muted">{loading ? 'Loading…' : `${browsing ? shownBrowse.length : shown.length} skills`}</span>
+      <span className="table-count muted">{loading ? 'Loading…' : `${mainCount} skills`}</span>
     </div>
 
     <div className="viz-desk">
       <ol className="viz-list">
-        {!loading && !(browsing ? shownBrowse : shown).length && <li className="muted viz-empty">No skills match {multi ? 'on these courses' : 'on this course'} with those filters.</li>}
+        {!loading && !mainCount && !(openRest && restCount) && <li className="muted viz-empty">No skills match.</li>}
         {browsing
-          ? shownBrowse.slice(0, 300).map((row) => <li key={row.key}>
+          ? mainBrowse.slice(0, 300).map((row) => <li key={row.key}>
             <BrowseRowButton row={row} on={focusedName === row.skill} multi={multi} lateStart={loaded[0].data?.timing.lateStart ?? 0} onClick={() => setFocus({ kind: 'custom', skillName: row.skill })} />
           </li>)
           : shown.map((pick) => <li key={pick.key}>
             <PickRow pick={pick} on={picked?.skill === pick.skill} multi={multi} lateStart={loaded[0].data?.timing.lateStart ?? 0} onClick={() => setFocus({ kind: 'pick', skill: pick.skill })} />
           </li>)}
+        {!loading && restCount > 0 && (openRest
+          ? <>
+            <li className="viz-rest-head">{browsing ? "Doesn't work here" : 'Misses the window or doesn’t work here'}</li>
+            {browsing
+              ? restBrowse.slice(0, 200).map((row) => <li key={row.key}>
+                <BrowseRowButton row={row} on={focusedName === row.skill} multi={multi} lateStart={0} onClick={() => setFocus({ kind: 'custom', skillName: row.skill })} />
+              </li>)
+              : shownOthers.slice(0, 300).map((row) => <li key={row.key}>
+                <OtherRowButton row={row} on={focusedName === row.skill} multi={multi} onClick={() => setFocus({ kind: 'custom', skillName: row.skill })} />
+              </li>)}
+          </>
+          : <li><button type="button" className="viz-more" onClick={() => setShowRest(true)}>Show {restCount} more that {browsing ? "don't work here" : "miss or don't work here"}</button></li>)}
       </ol>
       <aside className="viz-detail">
         {picked && <PickDetail pick={picked} courses={loaded.map((entry) => entry.data || null)} />}
         {focus && !picked && <CustomDetail entries={courseMarkers} labels={loaded.map((entry) => entry.data?.label || '')} multi={multi} types={focusedRow?.types} />}
-        {!focus && <p className="muted">Click a skill to see its effect and conditions. Where it fires shows on the course bars above.</p>}
+        {!focus && <p className="muted">Pick a skill to see its effect and where it fires.</p>}
       </aside>
     </div>
 
-    <NotOnCourse courses={loaded.map((entry) => entry.data || null)} />
-
-    <details className="viz-check">
-      <summary>Check any skill on {multi ? 'these courses' : 'this course'}</summary>
-      <CheckSkill onShow={(next) => { setFocus(next); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
-    </details>
   </section>
 }
 
-function NotOnCourse({ courses }: { courses: Array<SkillPicks | null> }) {
-  const counted = courses.filter((data): data is SkillPicks => Boolean(data))
-  if (!counted.some((data) => data.notOnCourse > 0)) return null
-  if (courses.length === 1) {
-    const [data] = counted
-    return <p className="muted">{data.notOnCourse} of {data.considered} speed and acceleration skills don't work on this course (distance, terrain or track), so they're left out.</p>
-  }
-  return <p className="muted">Skills that don't work on a course (distance, terrain or track) are left out for that course: {courses.map((data, index) => data ? `${data.notOnCourse} on course ${index + 1}` : '').filter(Boolean).join(', ')}.</p>
-}
 
 function PickRow({ pick, on, multi, lateStart, onClick }: { pick: MultiPick; on: boolean; multi: boolean; lateStart: number; onClick: () => void }) {
   const icon = skillIcon(pick.category)
@@ -348,7 +361,7 @@ function PickRow({ pick, on, multi, lateStart, onClick }: { pick: MultiPick; on:
         ? <span className="viz-chips">{pick.perCourse.map((item, index) => <span key={index} className={`viz-chip${item ? (item.chance === 100 ? ' sure' : item.chance > 0 ? '' : ' maybe') : ' miss'}`} title={item ? (item.chance > 0 ? `Course ${index + 1}: ${item.chance}% in the window` : `Course ${index + 1}: 0%, can only land if it fires late`) : `Course ${index + 1}: misses the window`}>
           {index + 1}: {item ? `${item.chance}%` : '—'}
         </span>)}</span>
-        : <small>{pick.pick.possible ? `${firingText(pick.pick.firing, lateStart)}, but can wait into the window` : firingText(pick.pick.firing, lateStart)}</small>}
+        : <small>{pick.pick.possible ? `Fires at ${firingShort(pick.pick.firing)} · can still land late` : firingText(pick.pick.firing, lateStart)}</small>}
     </span>
     {multi
       ? <span className={`viz-chance${pick.hits === total ? ' sure' : pick.hits ? '' : ' maybe'}`} title={`Lands in the window on ${pick.hits} of ${total} courses, ${pick.chance}% on average${pick.maybes ? `; can only land late on ${pick.maybes} more` : ''}`}>{pick.hits}/{total}</span>
@@ -358,39 +371,25 @@ function PickRow({ pick, on, multi, lateStart, onClick }: { pick: MultiPick; on:
 
 function BrowseRowButton({ row, on, multi, lateStart, onClick }: { row: BrowseRow; on: boolean; multi: boolean; lateStart: number; onClick: () => void }) {
   const icon = skillIcon(row.category)
+  const off = row.hits === 0
   const types = <span className="viz-types">{row.types.map((type) => <span key={type} className={`viz-type t-${type}`}>{TYPE_LABEL[type]}</span>)}</span>
-  return <button type="button" className={`viz-row${on ? ' on' : ''}`} aria-pressed={on} onClick={onClick}>
+  const reasons = [...new Set(row.perCourse.flatMap((item) => item?.reasons || []))]
+  return <button type="button" className={`viz-row${on ? ' on' : ''}${off ? ' viz-off' : ''}`} aria-pressed={on} onClick={onClick} title={off ? `Doesn't work here: ${reasons.join(', ') || 'track mismatch'}` : undefined}>
     {icon ? <img src={icon} alt="" width={28} height={28} loading="lazy" /> : <span className="icon-fallback" />}
     <span className="viz-row-main">
       <strong>{row.skill}</strong>
       <small>{[rarityLabel(row.rarity), row.horse, row.styles.join(' / ')].filter(Boolean).join(' · ')}</small>
       {multi
-        ? <span className="viz-chips">{row.perCourse.map((item, index) => <span key={index} className={`viz-chip neutral${item ? '' : ' miss'}`} title={item ? `Course ${index + 1}: ${firingText(item.firing, 0).replace(/, .*$/, '')}` : `Course ${index + 1}: doesn't work here`}>
-          {index + 1}: {item ? firingShort(item.firing) : '—'}
+        ? <span className="viz-chips">{row.perCourse.map((item, index) => <span key={index} className={`viz-chip neutral${item?.firing ? '' : ' miss'}`} title={item?.firing ? `Course ${index + 1}: ${firingText(item.firing, 0).replace(/, .*$/, '')}` : `Course ${index + 1}: doesn't work here`}>
+          {index + 1}: {item?.firing ? firingShort(item.firing) : '—'}
         </span>)}</span>
-        : <small>{firingText(row.item.firing, lateStart)}</small>}
+        : <small>{row.item.firing ? firingText(row.item.firing, lateStart) : `Doesn't work here: ${reasons.join(', ') || 'track mismatch'}`}</small>}
     </span>
     {types}
   </button>
 }
 
-function RuleText({ data, rule, compact }: { data: SkillPicks; rule: Rule; compact: boolean }) {
-  const { timing, windows, ruleWindows } = data
-  if (compact) {
-    const w = ruleWindows[rule]
-    return <p className="viz-rules">Late race starts at <b>{timing.lateStart}m</b>. {WINDOW_LABEL[rule]} {Math.round(w.start)}–{Math.round(w.end)}m.</p>
-  }
-  return <p className="viz-rules">
-    Late race starts at <b>{timing.lateStart}m</b>.{' '}
-    {rule !== 'target'
-      ? <>{rule === 'accel' ? 'Acceleration' : 'Current speed'} skills count when they fire from {pctText(windows.accelBefore)} of the course before it to {pctText(windows.accelAfter)} after it ({ruleWindows[rule].start}–{ruleWindows[rule].end}m). Skills at 0% usually fire before that, but can still land if their other conditions are only met late.</>
-      : <>Target speed skills count when they fire in the {pctText(windows.targetBefore)} of the course before it ({ruleWindows.target.start}–{ruleWindows.target.end}m), so the boost is already running when the late race begins. Firing right at the late-race start is too late.</>}
-  </p>
-}
 
-function pctText(fraction: number) {
-  return `${Math.round(fraction * 1000) / 10}%`
-}
 
 /**
  * One course pick. The first dropdown is the event, the second picks which meet, League of
@@ -500,6 +499,24 @@ function CoursePicker({ course, number, catalog, shownMap, onChange, onRemove }:
   </div>
 }
 
+function OtherRowButton({ row, on, multi, onClick }: { row: OtherRow; on: boolean; multi: boolean; onClick: () => void }) {
+  const icon = skillIcon(row.category)
+  const why = row.off ? `Doesn't work here: ${row.reasons.join(', ') || 'track mismatch'}` : 'Works here, but fires outside the window'
+  return <button type="button" className={`viz-row viz-rest${on ? ' on' : ''}${row.off ? ' viz-off' : ''}`} aria-pressed={on} onClick={onClick} title={why}>
+    {icon ? <img src={icon} alt="" width={28} height={28} loading="lazy" /> : <span className="icon-fallback" />}
+    <span className="viz-row-main">
+      <strong>{row.skill}</strong>
+      <small>{[rarityLabel(row.rarity), row.horse, row.styles.join(' / ')].filter(Boolean).join(' · ')}</small>
+      {multi
+        ? <span className="viz-chips">{row.perCourse.map((item, index) => <span key={index} className="viz-chip miss" title={`Course ${index + 1}: ${item?.status === 'off' ? "doesn't work here" : 'misses the window'}`}>
+          {index + 1}: {item?.status === 'off' ? '✕' : 'miss'}
+        </span>)}</span>
+        : <small>{row.off ? why : 'Fires outside the window'}</small>}
+    </span>
+    <span className="viz-chance maybe">{row.off ? 'Off' : 'Miss'}</span>
+  </button>
+}
+
 function PercentField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
   return <label className="admin-field viz-pct">{label}
     <span className="viz-unit">
@@ -604,7 +621,7 @@ function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPic
       {carryFrom != null && pick && <span className="viz-carry" style={span(carryFrom, Math.min(length, carryFrom + pick.span), length)} title={`Effect running for about ${pick.span}m`} />}
       {markerError
         ? <span className="viz-lane-empty">{markerError}</span>
-        : !markers && <span className="viz-lane-empty">Click a skill to show it here</span>}
+        : null}
       {guides}
     </div>
     <span />
@@ -615,7 +632,7 @@ function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPic
     </div>
     <span />
     <div className="viz-legend">
-      {window && <span><i className="k-window" />{rule === 'target' ? 'Where a target speed skill should fire to still be running at late race' : `Where ${rule === 'accel' ? 'an accel' : 'a current speed'} skill should fire`}</span>}
+      {window && <span title={rule === 'target' ? 'Fire here so the boost is still running when the late race starts' : 'Fire here for the late race'}><i className="k-window" />{windowLabel} {Math.round(window.start)}–{Math.round(window.end)}m</span>}
       {pk.length > 0 && <span><i className="k-pk" />Position keep ends</span>}
       {carryFrom != null && <span><i className="k-fire" />Fires here</span>}
       {hasAsap && <span><i className="k-asap" />Fires as soon as it can</span>}
@@ -694,28 +711,3 @@ function CustomDetail({ entries, labels, multi, types }: { entries: Array<Loaded
   </div>
 }
 
-function CheckSkill({ onShow }: { onShow: (focus: Focus) => void }) {
-  const [skillName, setSkillName] = useState('')
-  const [skillJson, setSkillJson] = useState('')
-  const [error, setError] = useState('')
-  return <div className="admin-grid">
-    <p className="muted">Shows any saved skill, or a JSON draft, on the course bars above.</p>
-    <SkillField label="Saved skill name" value={skillName} onChange={setSkillName} />
-    <label className="admin-field">Or a skill JSON draft
-      <textarea value={skillJson} onChange={(event) => setSkillJson(event.target.value)} placeholder='{"skill_name":"Example","activation_map":{...}}' />
-    </label>
-    {error && <p className="notice error">{error}</p>}
-    <div><button type="button" className="primary" disabled={!skillName.trim() && !skillJson.trim()} onClick={() => {
-      setError('')
-      if (skillJson.trim()) {
-        try {
-          onShow({ kind: 'custom', skill: JSON.parse(skillJson) })
-        } catch (reason) {
-          setError(`That JSON doesn't parse: ${message(reason)}`)
-        }
-        return
-      }
-      onShow({ kind: 'custom', skillName: skillName.trim() })
-    }}>Show on course</button></div>
-  </div>
-}

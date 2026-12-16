@@ -1,4 +1,4 @@
-import type { BrowseSkill, Firing, SkillMarker, SkillPick, SkillType } from '../api'
+import type { BrowseSkill, Firing, OtherPick, SkillMarker, SkillPick, SkillType } from '../api'
 
 export const STYLES = ['Front Runner', 'Pace Chaser', 'Late Surger', 'End Closer'] as const
 
@@ -171,7 +171,7 @@ export type BrowseRow = {
   types: SkillType[]
   item: BrowseSkill
   perCourse: Array<BrowseSkill | null>
-  /** How many courses it works on. */
+  /** How many courses it works on. 0 means it doesn't work on any (shown crossed out). */
   hits: number
 }
 
@@ -193,18 +193,59 @@ export function combineBrowse(lists: BrowseSkill[][], lengths: number[], only?: 
     }
   })
   const firstAt = (row: BrowseRow) => {
-    const index = row.perCourse.findIndex(Boolean)
-    const item = row.perCourse[index] as BrowseSkill
-    const at = item.firing.mode === 'point' ? item.firing.at : item.firing.ranges[0].start
+    const index = row.perCourse.findIndex((item) => item?.firing)
+    const firing = row.perCourse[index]?.firing
+    if (!firing) return Infinity
+    const at = firing.mode === 'point' ? firing.at : firing.ranges[0].start
     return at / Math.max(1, lengths[index] || 1)
   }
   const rows = [...byName.values()]
   for (const row of rows) {
-    row.hits = row.perCourse.filter(Boolean).length
-    row.item = row.perCourse.find(Boolean) as BrowseSkill
+    row.hits = row.perCourse.filter((item) => item && !item.off).length
+    row.item = (row.perCourse.find((item) => item && !item.off) || row.perCourse.find(Boolean)) as BrowseSkill
   }
   return rows.sort((a, b) => b.hits - a.hits
     || firstAt(a) - firstAt(b)
+    || (RARITY_ORDER[a.rarity] ?? 9) - (RARITY_ORDER[b.rarity] ?? 9)
+    || a.skill.localeCompare(b.skill))
+}
+
+/** A speed or acceleration skill with no hit on any course: it misses every window, or doesn't work at all. */
+export type OtherRow = {
+  key: string
+  skill: string
+  rarity: string
+  category: string
+  horse: string | null
+  styles: string[]
+  /** Per course: 'miss', 'off' (doesn't work there) or null (not listed for that course). */
+  perCourse: Array<OtherPick | null>
+  /** Doesn't work on any course: crossed out. */
+  off: boolean
+  reasons: string[]
+}
+
+/** Skills of one rule that aren't recommended on any course, misses first. */
+export function combineOthers(lists: OtherPick[][], rule: SkillPick['rule'], recommended: Set<string>): OtherRow[] {
+  const byName = new Map<string, OtherRow>()
+  lists.forEach((list, index) => {
+    for (const item of list) {
+      if (item.rule !== rule || recommended.has(item.skill)) continue
+      let row = byName.get(item.skill)
+      if (!row) {
+        row = { key: `${item.skill}-${rule}-other`, skill: item.skill, rarity: item.rarity, category: item.category, horse: item.horse, styles: item.styles, perCourse: lists.map(() => null), off: true, reasons: [] }
+        byName.set(item.skill, row)
+      }
+      row.perCourse[index] = item
+    }
+  })
+  const rows = [...byName.values()]
+  for (const row of rows) {
+    const present = row.perCourse.filter((item): item is OtherPick => Boolean(item))
+    row.off = present.every((item) => item.status === 'off')
+    row.reasons = [...new Set(present.flatMap((item) => item.reasons))]
+  }
+  return rows.sort((a, b) => Number(a.off) - Number(b.off)
     || (RARITY_ORDER[a.rarity] ?? 9) - (RARITY_ORDER[b.rarity] ?? 9)
     || a.skill.localeCompare(b.skill))
 }

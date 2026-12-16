@@ -8,8 +8,6 @@
 
 .viz-course { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem .9rem; display: grid; gap: .6rem; }
 .viz-course-head { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; }
-.viz-rules { margin: 0; font-size: .9rem; color: var(--muted); }
-.viz-rules b { color: var(--ink); }
 
 .viz-bars { position: relative; display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: 3px .5rem; align-items: center; }
 .viz-bar-label { font-size: .72rem; color: var(--muted); font-weight: 650; text-transform: uppercase; letter-spacing: .05em; }
@@ -92,7 +90,6 @@
 .admin-shell .viz-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Recovery and All list skills without a %, so they sit apart from the recommendation tabs. */
 .admin-shell .viz-tabs button.viz-tab-split { margin-left: auto; }
-.viz-browse-note { margin: 0; font-size: .85rem; }
 .viz-chip.neutral { color: var(--ink); }
 .viz-types { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem; max-width: 11rem; }
 .viz-type { font-size: .68rem; font-weight: 700; padding: .1rem .45rem; border-radius: 999px; white-space: nowrap; border: 1px solid transparent; }
@@ -129,9 +126,6 @@
 .viz-conds { margin: 0; padding-left: 1.1rem; display: grid; gap: .15rem; font-size: .9rem; }
 .viz-detail .admin-map { width: 100%; }
 
-.viz-check { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .7rem 1rem; }
-.viz-check summary { cursor: pointer; font-weight: 600; }
-.viz-check[open] summary { margin-bottom: .6rem; }
 
 @media (max-width: 1000px) {
   .viz-desk { grid-template-columns: 1fr; }
@@ -156,3 +150,16 @@
   .viz-row > .viz-types { grid-column: 2; max-width: none; justify-content: flex-start; }
   .admin-shell .viz-tabs button { font-size: .85rem; padding: 0; }
 }
+
+/* Window sizes hide behind a toggle; most people never change them. */
+.viz-windows-toggle { align-self: center; }
+.viz-windows { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; flex: 1 1 100%; }
+.viz-windows .text-button { height: 2.5rem; }
+
+/* Skills that miss the window or don't work here: below the main list, muted; crossed out when they don't work. */
+.viz-rest-head { padding: .6rem .75rem .3rem; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); background: var(--surface-2); border-top: 1px solid var(--line); }
+.admin-shell .viz-row.viz-rest, .admin-shell .viz-row.viz-off { opacity: .6; }
+.admin-shell .viz-row.viz-off strong { text-decoration: line-through; text-decoration-thickness: 2px; }
+.admin-shell .viz-row.viz-rest:hover, .admin-shell .viz-row.viz-off:hover, .admin-shell .viz-row.viz-rest.on, .admin-shell .viz-row.viz-off.on { opacity: 1; }
+.admin-shell .viz-more { width: 100%; min-height: 2.75rem; background: transparent; border: 0; border-top: 1px dashed var(--line); border-radius: 0; color: var(--muted); font-weight: 600; }
+.admin-shell .viz-more:hover { color: var(--ink); background: var(--surface-2); }
