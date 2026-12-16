@@ -58,6 +58,11 @@ export function chanceTitle(pick: Pick<SkillPick, 'rule' | 'chance' | 'possible'
 }
 
 /** One sentence for the detail panel, after where it fires. */
+/** "Downhill" for the version only it has, else "Effect 2". */
+export function variantLabel(variant: { effect: number; only: string[] }) {
+  return variant.only.length ? variant.only.join(', ') : `Effect ${variant.effect}`
+}
+
 export function chanceSentence(pick: Pick<SkillPick, 'rule' | 'chance' | 'possible' | 'firing' | 'window' | 'inheritedChance'>) {
   if (pick.chance <= 0) return reachText(pick)
   const random = pick.firing.mode === 'random'

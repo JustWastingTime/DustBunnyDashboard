@@ -126,11 +126,27 @@ export type SkillPick = {
   inheritedDuration?: number | null
   /** Target speed only: chance the shorter inherited boost still carries over into the late race. */
   inheritedChance?: number | null
+  /** Skills with more than one version of this effect (Mission: Triumph downhill / not): every version, scored. */
+  variants?: SkillVariant[]
   value: number | null
   description: string
   inherited: string
   conditions: string[]
   styles: string[]
+}
+export type SkillVariant = {
+  effect: number
+  /** Conditions only this version has, e.g. ["Downhill"]. */
+  only: string[]
+  description: string
+  inherited: string
+  conditions: string[]
+  firing: Firing | null
+  chance: number
+  possible: boolean
+  span: number
+  inheritedSpan: number | null
+  inheritedChance: number | null
 }
 export type CourseRow = { start: number; end: number; label: string }
 /** A speed or acceleration skill that isn't recommended on a course: it misses the window, or it doesn't work there at all. */

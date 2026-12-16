@@ -3,7 +3,7 @@ import { adminApi, type CatalogMap, type CatalogTourney, type SkillType, type Co
 import { skillIcon } from '../icons'
 import { SkillTip } from '../SkillTip'
 import './visualizer.css'
-import { STYLES, TYPE_LABEL, chanceSentence, chanceTitle, combineBrowse, combineOthers, combinePicks, filterPicks, firingShort, firingText, kindLabel, markerText, otherConditions, rarityLabel, type BrowseRow, type MultiPick, type OtherRow } from '../lib/skillPicks'
+import { STYLES, TYPE_LABEL, chanceSentence, chanceTitle, variantLabel, combineBrowse, combineOthers, combinePicks, filterPicks, firingShort, firingText, kindLabel, markerText, otherConditions, rarityLabel, type BrowseRow, type MultiPick, type OtherRow } from '../lib/skillPicks'
 import { slopeProfile } from '../lib/elevation'
 
 type Rule = SkillPick['rule']
@@ -586,6 +586,18 @@ function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPic
   const lines = (markers || []).filter((marker): marker is Extract<SkillMarker, { type: 'line' }> => marker.type === 'line')
   // The effect runs on from where the recommended pick fires.
   const carryFrom = pick?.firing.mode === 'point' ? pick.firing.at : null
+  // A skill with several versions (Mission: Triumph downhill / not) gets one row per effect,
+  // numbered, so the boxes can be told apart (G, 2026-12-16).
+  const effectRows = [...new Set(boxes.flatMap((box) => box.effects))].sort((a, b) => a - b)
+  const rowCount = effectRows.length > 1 ? effectRows.length : 1
+  const rowOf = (effects: number[]) => rowCount > 1 ? Math.max(0, effectRows.indexOf(effects[0])) : 0
+  const rowStyle = (row: number) => rowCount > 1 ? { top: `calc(${(row / rowCount) * 100}% + 2px)`, height: `calc(${100 / rowCount}% - 4px)` } : {}
+  const rowName = (effect: number) => {
+    const variant = pick?.variants?.find((item) => item.effect === effect)
+    return variant ? variantLabel(variant) : `Effect ${effect}`
+  }
+  const carryRow = rowCount > 1 && pick ? Math.max(0, effectRows.indexOf(pick.effect)) : rowCount - 1
+  const carryBottom = (offset: number) => ({ bottom: `calc(${((rowCount - 1 - carryRow) / rowCount) * 100}% + ${offset}px)` })
   const windowLabel = rule ? WINDOW_LABEL[rule] : ''
   const hasPre = boxes.some((box) => box.behavior === 'precondition')
   const hasRandom = boxes.some((box) => box.behavior === 'random')
@@ -627,12 +639,14 @@ function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPic
       </div>
     </>}
     <span className="viz-bar-label">Skill</span>
-    <div className="viz-bar viz-lane">
-      {boxes.map((box) => <span key={`${box.behavior}-${box.start}-${box.effects.join()}`} className={`viz-mark b-${box.behavior === 'random' ? 'random' : box.behavior === 'precondition' ? 'pre' : 'asap'}`} style={span(box.start, box.end, length)} title={markerText(box)} />)}
+    <div className={`viz-bar viz-lane${rowCount > 1 ? ' viz-lane-rows' : ''}`} style={rowCount > 1 ? { height: `${rowCount * 1.25 + .4}rem` } : undefined}>
+      {boxes.map((box) => <span key={`${box.behavior}-${box.start}-${box.effects.join()}`} className={`viz-mark b-${box.behavior === 'random' ? 'random' : box.behavior === 'precondition' ? 'pre' : 'asap'}`} style={{ ...span(box.start, box.end, length), ...rowStyle(rowOf(box.effects)) }} title={rowCount > 1 ? `${box.effects.map(rowName).join(' + ')}: ${markerText(box)}` : markerText(box)}>
+        {rowCount > 1 && box.effects.length > 0 && <b className="viz-mark-num">{box.effects.join('+')}</b>}
+      </span>)}
       {lines.map((line) => <span key={`line-${line.at}`} className="viz-tick" style={{ left: pct(line.at, length) }} title={markerText(line)} />)}
       {carryFrom != null && <span className="viz-tick viz-fire" style={{ left: pct(carryFrom, length) }} title={`Fires at ${carryFrom}m`} />}
-      {carryFrom != null && pick && <span className="viz-carry" style={span(carryFrom, Math.min(length, carryFrom + pick.span), length)} title={`Effect running for about ${pick.span}m (${spanSeconds(pick.duration, data)})`} />}
-      {carryFrom != null && pick?.inheritedSpan != null && <span className="viz-carry inherited" style={span(carryFrom, Math.min(length, carryFrom + pick.inheritedSpan), length)} title={`Inherited version runs about ${pick.inheritedSpan}m (${spanSeconds(pick.inheritedDuration ?? null, data)})`} />}
+      {carryFrom != null && pick && <span className="viz-carry" style={{ ...span(carryFrom, Math.min(length, carryFrom + pick.span), length), ...(rowCount > 1 ? carryBottom(2) : {}) }} title={`Effect running for about ${pick.span}m (${spanSeconds(pick.duration, data)})`} />}
+      {carryFrom != null && pick?.inheritedSpan != null && <span className="viz-carry inherited" style={{ ...span(carryFrom, Math.min(length, carryFrom + pick.inheritedSpan), length), ...(rowCount > 1 ? carryBottom(8) : {}) }} title={`Inherited version runs about ${pick.inheritedSpan}m (${spanSeconds(pick.inheritedDuration ?? null, data)})`} />}
       {markerError
         ? <span className="viz-lane-empty">{markerError}</span>
         : null}
@@ -652,6 +666,7 @@ function CourseBars({ data, rule, pick, markers, markerError }: { data: SkillPic
       {hasAsap && <span><i className="k-asap" />Fires as soon as it can</span>}
       {hasRandom && <span><i className="k-random" />Fires at a random point</span>}
       {hasPre && <span><i className="k-pre" />Precondition</span>}
+      {rowCount > 1 && effectRows.map((effect) => <span key={`row-${effect}`}><i className="k-num">{effect}</i>{rowName(effect)}</span>)}
       {carryFrom != null && pick && <span title={spanSeconds(pick.duration, data)}><i className="k-carry" />Effect running (~{pick.span}m)</span>}
       {carryFrom != null && pick?.inheritedSpan != null && <span title={spanSeconds(pick.inheritedDuration ?? null, data)}><i className="k-carry inherited" />Inherited (~{pick.inheritedSpan}m)</span>}
     </div>
@@ -669,9 +684,13 @@ function PickDetail({ pick, courses }: { pick: MultiPick; courses: Array<SkillPi
       <span className={`viz-chance${sure ? ' sure' : (multi ? pick.hits : first.chance) > 0 ? '' : ' maybe'}`}>{multi ? `${pick.hits}/${courses.length}` : `${first.chance}%`}</span>
     </div>
     <p className="muted">{[rarityLabel(pick.rarity), pick.horse, kindLabel(first.kinds)].filter(Boolean).join(' · ')}</p>
-    <p>{first.description}</p>
-    {first.inherited && <p className="muted">Inherited: {first.inherited}</p>}
-    {multi
+    {first.variants && first.variants.length > 1
+      ? <VariantList pick={first} lateStart={courses[0]?.timing.lateStart ?? 0} showFiring={!multi} />
+      : <>
+        <p>{first.description}</p>
+        {first.inherited && <p className="muted">Inherited: {first.inherited}</p>}
+      </>}
+    {first.variants && first.variants.length > 1 && !multi ? null : multi
       ? <>
         <p className="viz-label">On each course</p>
         <ul className="viz-per-course">
@@ -693,6 +712,24 @@ function PickDetail({ pick, courses }: { pick: MultiPick; courses: Array<SkillPi
     </>}
     {pick.styles.length > 0 && <p className="muted">Only for {pick.styles.join(' / ')}.</p>}
   </div>
+}
+
+/** Each version of a skill's effect, numbered like its rows on the bars; the one the % uses is marked. */
+function VariantList({ pick, lateStart, showFiring }: { pick: SkillPick; lateStart: number; showFiring: boolean }) {
+  return <ol className="viz-variants">
+    {(pick.variants || []).map((variant) => <li key={variant.effect} className={variant.effect === pick.effect ? 'on' : ''}>
+      <p className="viz-variant-head">
+        <i className="viz-variant-num">{variant.effect}</i>
+        <b>{variantLabel(variant)}</b>
+        {showFiring && <span className={`viz-chance${variant.chance === 100 ? ' sure' : variant.chance > 0 ? '' : ' maybe'}`} title={chanceTitle({ ...variant, rule: pick.rule })}>{variant.chance}%</span>}
+      </p>
+      <p>{variant.description}</p>
+      {variant.inherited && <p className="muted">Inherited: {variant.inherited}</p>}
+      {showFiring && <p className="muted">{variant.firing
+        ? `${firingText(variant.firing, lateStart)}. ${variant.chance > 0 || variant.possible ? `${chanceSentence({ ...variant, firing: variant.firing, rule: pick.rule, window: pick.window })}.` : 'Misses the window.'}`
+        : 'Doesn’t fire on this course.'}</p>}
+    </li>)}
+  </ol>
 }
 
 function CustomDetail({ entries, labels, multi, types }: { entries: Array<Loaded<SkillMarkers>>; labels: string[]; multi: boolean; types?: SkillType[] }) {
