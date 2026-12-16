@@ -36,6 +36,8 @@
 .viz-tick { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #e5484d; }
 .viz-tick.viz-fire { width: 6px; margin-left: -3px; background: #ffd166; box-shadow: 0 0 0 1px #0c1016; z-index: 1; }
 .viz-carry { position: absolute; bottom: 2px; height: 4px; background: repeating-linear-gradient(90deg, #ffd166 0 6px, transparent 6px 10px); }
+/* The inherited version runs shorter; drawn just above the base line. */
+.viz-carry.inherited { bottom: 8px; background: repeating-linear-gradient(90deg, #7fd8ff 0 6px, transparent 6px 10px); }
 .viz-late { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed #0c1016; pointer-events: none; }
 .viz-lane .viz-late { border-left-color: #f4f7fb; }
 .viz-top { position: relative; height: 1.1rem; }
@@ -54,6 +56,7 @@
 .viz-legend .k-pre { background: repeating-linear-gradient(135deg, rgba(142, 160, 181, .55) 0 3px, transparent 3px 6px); border: 1px solid #8ea0b5; }
 .viz-legend .k-pk { width: 0; height: .9rem; border-left: 2px solid #934761; border-radius: 0; }
 .viz-legend .k-carry { height: 4px; background: repeating-linear-gradient(90deg, #ffd166 0 4px, transparent 4px 7px); }
+.viz-legend .k-carry.inherited { background: repeating-linear-gradient(90deg, #7fd8ff 0 4px, transparent 4px 7px); }
 .viz-focus { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; font-size: .9rem; color: var(--muted); }
 .viz-focus b { color: var(--ink); }
 .viz-effect { display: grid; gap: .3rem; padding-top: .4rem; border-top: 1px solid var(--line); }
