@@ -271,6 +271,19 @@ export function VisualizerTool() {
   const updateCourse = (id: number, patch: Partial<CourseChoice>) =>
     setCourses((list) => list.map((course) => course.id === id ? { ...course, ...patch } : course))
 
+  // Add course and the settings gear sit beside the first picker's dropdowns (G, 2026-12-18).
+  // An empty label line, styled like the dropdowns' labels, keeps the buttons level with them.
+  const pickerActions = <div className="admin-field viz-picker-actions">
+    <span className="viz-picker-actions-label" aria-hidden="true">&nbsp;</span>
+    <div className="viz-picker-buttons">
+    {courses.length < MAX_COURSES && <button type="button" className="add-row" onClick={() => setCourses((list) => [...list, newCourse()])}>+ Add course</button>}
+    <button type="button" className={`viz-gear${showSettings ? ' on' : ''}`} aria-expanded={showSettings} aria-controls="viz-settings" aria-label={`Settings${settingsChanged ? ' (changed)' : ''}`} title="Settings: window sizes, style odds and stamina stats" onClick={() => setShowSettings((open) => !open)}>
+      <GearIcon />
+      {settingsChanged && <span className="viz-gear-dot" aria-hidden="true" />}
+    </button>
+    </div>
+  </div>
+
   return <section className="admin-grid viz-page">
     <div>
       <h1>Skill visualizer</h1>
@@ -279,6 +292,8 @@ export function VisualizerTool() {
     {errors.map((text) => <p key={text} className="notice error">{text}</p>)}
 
     <div className="viz-pickers">
+      <div className="viz-picker-top">
+      <div className="viz-picker-list">
       {courses.map((course, index) => {
         // Course numbers match the bars below; a tourney category can cover several ("2–4").
         const mine = slots.map((slot, at) => slot.picker === index ? at + 1 : 0).filter(Boolean)
@@ -293,13 +308,11 @@ export function VisualizerTool() {
           onRemove={courses.length > 1 ? () => setCourses((list) => list.filter((item) => item.id !== course.id)) : undefined}
         />
       })}
-      <div className="viz-picker-foot">
-        {courses.length < MAX_COURSES && <button type="button" className="add-row" onClick={() => setCourses((list) => [...list, newCourse()])}>+ Add course</button>}
-        <button type="button" className={`viz-gear${showSettings ? ' on' : ''}`} aria-expanded={showSettings} aria-controls="viz-settings" aria-label={`Settings${settingsChanged ? ' (changed)' : ''}`} title="Settings: window sizes, style odds and stamina stats" onClick={() => setShowSettings((open) => !open)}>
-          <GearIcon />
-          {settingsChanged && <span className="viz-gear-dot" aria-hidden="true" />}
-        </button>
-        {showSettings && <div className="viz-settings" id="viz-settings">
+      </div>
+      {pickerActions}
+      </div>
+      {showSettings && <div className="viz-picker-foot">
+        <div className="viz-settings" id="viz-settings">
           <section>
             <h2>Window sizes{windowsChanged ? <span className="muted"> · changed</span> : ''}</h2>
             <div className="viz-windows">
@@ -315,8 +328,8 @@ export function VisualizerTool() {
             <h2>Stamina stats{staminaChanged ? <span className="muted"> · changed</span> : ''}</h2>
             <StaminaSettingsForm settings={stamina} onChange={setStamina} />
           </section>
-        </div>}
-      </div>
+        </div>
+      </div>}
     </div>
 
     {focus && <div className="viz-focus">
