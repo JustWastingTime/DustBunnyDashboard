@@ -20,11 +20,12 @@ export type StaminaSettings = {
   whites: number
 }
 
+/** G's defaults (2026-12-18), the same as /map's. */
 export const DEFAULT_STAMINA: StaminaSettings = {
-  speed: 1200,
-  power: 1000,
-  guts: 600,
-  wit: 1000,
+  speed: 1600,
+  power: 1300,
+  guts: 800,
+  wit: 1200,
   mood: 'great',
   ground: '',
   apt: 'A',
@@ -33,8 +34,8 @@ export const DEFAULT_STAMINA: StaminaSettings = {
   whites: 0,
 }
 
-/** Global's stat cap: anything above it can't be reached without (more) heals. */
-export const STAT_CAP = 1200
+/** Highest stat a trainee can have: anything above it can't be reached without (more) heals. */
+export const STAT_CAP = 2000
 
 /** gold,gold,white for the bot's heals param. */
 export function healList(settings: StaminaSettings) {
@@ -64,7 +65,7 @@ export function staminaKey(settings: StaminaSettings) {
   return JSON.stringify(staminaParams(settings))
 }
 
-/** Rounded up to 10; "Any" when Stamina doesn't matter; "1200+" past Global's cap. */
+/** Rounded up to 10; "Any" when Stamina doesn't matter; "2000+" past the stat cap. */
 export function formatStamina(value: number) {
   if (!Number.isFinite(value)) return '—'
   if (value <= 0) return 'Any'

@@ -128,8 +128,8 @@ export function VisualizerTool() {
   const search = useDeferredValue(query)
   // Skills that miss the window or don't work here stay out of the way until searched for or asked for.
   const [showRest, setShowRest] = useState(false)
-  const [showWindows, setShowWindows] = useState(false)
-  const [showOdds, setShowOdds] = useState(false)
+  // Window sizes, style odds and stamina stats share one settings panel behind a gear (G, 2026-12-18).
+  const [showSettings, setShowSettings] = useState(false)
   const [styleOdds, setStyleOdds] = useState<Record<string, number[]>>(DEFAULT_STYLE_ODDS)
   const [rarities, setRarities] = useState<string[]>([])
   const [style, setStyle] = useState('')
@@ -139,7 +139,6 @@ export function VisualizerTool() {
   const [markerCache, setMarkerCache] = useState<Record<string, Loaded<SkillMarkers>>>({})
   // Rough Stamina needed per style on each course (G, 2026-12-18).
   const [stamina, setStamina] = useState<StaminaSettings>(DEFAULT_STAMINA)
-  const [showStamina, setShowStamina] = useState(false)
   const [staminaCache, setStaminaCache] = useState<Record<string, Loaded<StaminaEstimate>>>({})
 
   useEffect(() => {
@@ -172,6 +171,10 @@ export function VisualizerTool() {
   }, [wanted])
 
   const staminaSetting = staminaKey(stamina)
+  const windowsChanged = windowsKey !== windowKey(DEFAULT_WINDOWS)
+  const oddsChanged = JSON.stringify(styleOdds) !== JSON.stringify(DEFAULT_STYLE_ODDS)
+  const staminaChanged = staminaSetting !== staminaKey(DEFAULT_STAMINA)
+  const settingsChanged = windowsChanged || oddsChanged || staminaChanged
   const staminaCacheKey = (slot: Slot) => `${courseKey(slot.params)}|${staminaSetting}`
   const wantedStamina = [...new Set(slots.map(staminaCacheKey))].join('\n')
 
@@ -292,21 +295,27 @@ export function VisualizerTool() {
       })}
       <div className="viz-picker-foot">
         {courses.length < MAX_COURSES && <button type="button" className="add-row" onClick={() => setCourses((list) => [...list, newCourse()])}>+ Add course</button>}
-        <button type="button" className="text-button viz-windows-toggle" aria-expanded={showWindows} onClick={() => setShowWindows((open) => !open)}>
-          Window sizes{windowsKey === windowKey(DEFAULT_WINDOWS) ? '' : ' (changed)'}
+        <button type="button" className={`viz-gear${showSettings ? ' on' : ''}`} aria-expanded={showSettings} aria-controls="viz-settings" aria-label={`Settings${settingsChanged ? ' (changed)' : ''}`} title="Settings: window sizes, style odds and stamina stats" onClick={() => setShowSettings((open) => !open)}>
+          <GearIcon />
+          {settingsChanged && <span className="viz-gear-dot" aria-hidden="true" />}
         </button>
-        {showWindows && <div className="viz-windows">
-          {WINDOW_FIELDS.map((field) => <PercentField key={field.key} label={field.label} value={windows[field.key]} onChange={(value) => setWindows((w) => ({ ...w, [field.key]: value }))} />)}
-          <button type="button" className="text-button" onClick={() => setWindows(DEFAULT_WINDOWS)}>Reset</button>
+        {showSettings && <div className="viz-settings" id="viz-settings">
+          <section>
+            <h2>Window sizes{windowsChanged ? <span className="muted"> · changed</span> : ''}</h2>
+            <div className="viz-windows">
+              {WINDOW_FIELDS.map((field) => <PercentField key={field.key} label={field.label} value={windows[field.key]} onChange={(value) => setWindows((w) => ({ ...w, [field.key]: value }))} />)}
+              <button type="button" className="text-button" onClick={() => setWindows(DEFAULT_WINDOWS)}>Reset</button>
+            </div>
+          </section>
+          <section>
+            <h2>Style odds{oddsChanged ? <span className="muted"> · changed</span> : ''}</h2>
+            <StyleOddsTable table={styleOdds} onChange={setStyleOdds} />
+          </section>
+          <section>
+            <h2>Stamina stats{staminaChanged ? <span className="muted"> · changed</span> : ''}</h2>
+            <StaminaSettingsForm settings={stamina} onChange={setStamina} />
+          </section>
         </div>}
-        <button type="button" className="text-button viz-windows-toggle" aria-expanded={showOdds} onClick={() => setShowOdds((open) => !open)}>
-          Style odds{JSON.stringify(styleOdds) === JSON.stringify(DEFAULT_STYLE_ODDS) ? '' : ' (changed)'}
-        </button>
-        {showOdds && <StyleOddsTable table={styleOdds} onChange={setStyleOdds} />}
-        <button type="button" className="text-button viz-windows-toggle" aria-expanded={showStamina} onClick={() => setShowStamina((open) => !open)}>
-          Stamina stats{staminaSetting === staminaKey(DEFAULT_STAMINA) ? '' : ' (changed)'}
-        </button>
-        {showStamina && <StaminaSettingsForm settings={stamina} onChange={setStamina} />}
       </div>
     </div>
 
@@ -567,6 +576,13 @@ function OtherRowButton({ row, on, multi, onClick }: { row: OtherRow; on: boolea
     </span>
     <span className="viz-chance maybe">{row.off ? 'Off' : 'Miss'}</span>
   </button>
+}
+
+function GearIcon() {
+  return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+  </svg>
 }
 
 function PercentField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
