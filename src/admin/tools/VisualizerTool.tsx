@@ -1,10 +1,12 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { adminApi, type CatalogMap, type CatalogTourney, type SkillType, type CourseCatalog, type CourseQuery, type SkillMarker, type SkillMarkers, type SkillPick, type SkillPicks } from '../api'
+import { adminApi, type CatalogMap, type CatalogTourney, type SkillType, type CourseCatalog, type CourseQuery, type SkillMarker, type SkillMarkers, type SkillPick, type SkillPicks, type StaminaEstimate } from '../api'
 import { skillIcon } from '../icons'
 import { SkillTip } from '../SkillTip'
 import './visualizer.css'
 import { DEFAULT_STYLE_ODDS, STYLES, TYPE_LABEL, applyStyleOdds, chanceSentence, chanceTitle, styleNote, variantLabel, combineBrowse, combineOthers, combinePicks, filterPicks, firingShort, firingText, kindLabel, markerText, otherConditions, rarityLabel, type BrowseRow, type MultiPick, type OtherRow } from '../lib/skillPicks'
 import { slopeProfile } from '../lib/elevation'
+import { DEFAULT_STAMINA, staminaKey, staminaParams, type StaminaSettings } from '../lib/stamina'
+import { StaminaSettingsForm, StaminaStrip } from './StaminaStrip'
 
 type Rule = SkillPick['rule']
 /** The rule tabs recommend with a %; All and Recovery just list what works on the course (G, 2026-12-15). */
@@ -135,6 +137,10 @@ export function VisualizerTool() {
   const [everyCourse, setEveryCourse] = useState(false)
   const [focus, setFocus] = useState<Focus | null>(null)
   const [markerCache, setMarkerCache] = useState<Record<string, Loaded<SkillMarkers>>>({})
+  // Rough Stamina needed per style on each course (G, 2026-12-18).
+  const [stamina, setStamina] = useState<StaminaSettings>(DEFAULT_STAMINA)
+  const [showStamina, setShowStamina] = useState(false)
+  const [staminaCache, setStaminaCache] = useState<Record<string, Loaded<StaminaEstimate>>>({})
 
   useEffect(() => {
     adminApi.catalog().then(setCatalog).catch((reason) => setCatalogError(message(reason)))
@@ -164,6 +170,27 @@ export function VisualizerTool() {
     // `wanted` covers courses and windows; results is read, not watched, to avoid refetch loops.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted])
+
+  const staminaSetting = staminaKey(stamina)
+  const staminaCacheKey = (slot: Slot) => `${courseKey(slot.params)}|${staminaSetting}`
+  const wantedStamina = [...new Set(slots.map(staminaCacheKey))].join('\n')
+
+  // Each course's stamina estimate, once per course and stat setting; waits a moment while typing.
+  useEffect(() => {
+    const missing = [...new Map(slots.filter((slot) => !staminaCache[staminaCacheKey(slot)]).map((slot) => [staminaCacheKey(slot), slot])).values()]
+    if (!missing.length) return
+    const handle = window.setTimeout(() => {
+      for (const slot of missing) {
+        const key = staminaCacheKey(slot)
+        setStaminaCache((current) => current[key] ? current : { ...current, [key]: {} })
+        adminApi.stamina(slot.params, staminaParams(stamina))
+          .then((data) => setStaminaCache((current) => ({ ...current, [key]: { data } })))
+          .catch((reason) => setStaminaCache((current) => ({ ...current, [key]: { error: message(reason) } })))
+      }
+    }, 300)
+    return () => window.clearTimeout(handle)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedStamina])
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const loaded = useMemo(() => slots.map((slot) => results[resultKey(slot)] || {}), [slots, results, windowsKey])
@@ -276,6 +303,10 @@ export function VisualizerTool() {
           Style odds{JSON.stringify(styleOdds) === JSON.stringify(DEFAULT_STYLE_ODDS) ? '' : ' (changed)'}
         </button>
         {showOdds && <StyleOddsTable table={styleOdds} onChange={setStyleOdds} />}
+        <button type="button" className="text-button viz-windows-toggle" aria-expanded={showStamina} onClick={() => setShowStamina((open) => !open)}>
+          Stamina stats{staminaSetting === staminaKey(DEFAULT_STAMINA) ? '' : ' (changed)'}
+        </button>
+        {showStamina && <StaminaSettingsForm settings={stamina} onChange={setStamina} />}
       </div>
     </div>
 
@@ -301,6 +332,7 @@ export function VisualizerTool() {
           </span>}
         </div>
         <CourseBars data={data} rule={browsing ? null : rule} pick={browsing ? null : coursePick} markers={marks.data?.markers || null} markerError={marks.error || (marks.data?.doesNotWork ? `Doesn't work here: ${marks.data.reasons.join(', ') || 'track mismatch'}` : '')} />
+        <StaminaStrip {...(staminaCache[staminaCacheKey(slot)] || {})} settings={stamina} style={style} />
       </div>
     })}
 

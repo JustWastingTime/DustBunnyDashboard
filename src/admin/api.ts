@@ -189,6 +189,33 @@ export type BrowseSkill = {
 }
 /** One course for the skill tools: a Champions Meet, League of Heroes, tourney race or bare maps.json course. */
 export type CourseQuery = { cmNumber?: string; mapQuery?: string; lohNumber?: string; raceKey?: string }
+/** Rough Stamina needed per running style on one course (bot scripts/staminaEstimate.js). */
+export type StaminaStyleRow = {
+  style: 'front' | 'pace' | 'late' | 'end'
+  name: string
+  short: string
+  /** With the heals that were sent. */
+  stamina: number
+  /** With 1 and 2 more gold recoveries on top. */
+  withGold: [number, number]
+  /** Extra Stamina if she gets rushed for an average length of time. */
+  rushExtra: number
+  rushChance: number
+  hpBeforeLate: number
+  hpForSpurt: number
+  maxHp: number
+  spurtSpeed: number
+  lateStart: number
+}
+export type StaminaEstimate = {
+  label: string
+  length: number
+  settings: { speed: number; power: number; guts: number; wit: number; mood: string; ground: string; distanceAptitude: string; heals: Array<string | number> }
+  styles: StaminaStyleRow[]
+  /** Heals sent, as a share of max HP. */
+  heal: number
+  cap: number
+}
 export type CatalogMap = { name: string; cid?: string | null; racetrack?: string; distance_meters?: string; terrain?: string }
 export type CatalogTourney = {
   id: string
@@ -271,6 +298,14 @@ export const adminApi = {
     else if (course.mapQuery) query.set('map', course.mapQuery)
     else if (course.cmNumber) query.set('cm', course.cmNumber)
     return adminFetch<SkillPicks>(`/api/admin/public/tools/skill-recommendations?${query}`)
+  },
+  stamina: (course: CourseQuery, params: Record<string, string>) => {
+    const query = new URLSearchParams(params)
+    if (course.raceKey) query.set('race', course.raceKey)
+    else if (course.lohNumber) query.set('loh', course.lohNumber)
+    else if (course.mapQuery) query.set('map', course.mapQuery)
+    else if (course.cmNumber) query.set('cm', course.cmNumber)
+    return adminFetch<StaminaEstimate>(`/api/admin/public/tools/stamina-estimate?${query}`)
   },
   skillMarkers: (body: { skill?: unknown; skillName?: string } & CourseQuery) =>
     adminFetch<SkillMarkers>('/api/admin/public/tools/skill-markers', { method: 'POST', body: JSON.stringify(body) }),
