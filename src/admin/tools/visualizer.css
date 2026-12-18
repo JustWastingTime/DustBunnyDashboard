@@ -165,7 +165,7 @@
 }
 
 /* Window sizes hide behind a toggle; most people never change them. */
-.viz-windows-toggle { align-self: center; }
+
 .viz-windows { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; flex: 1 1 100%; }
 .viz-windows .text-button { height: 2.5rem; }
 
@@ -185,3 +185,35 @@
 .viz-odds td { padding: .15rem; }
 .viz-odds input { width: 3.1rem; padding: .25rem .3rem; text-align: right; font: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--page); color: var(--ink); }
 .viz-odds table { width: auto; }
+
+/* Stamina estimate under each course's bars: one range across the styles (G, 2026-12-18). */
+.viz-stamina { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
+.viz-stamina .viz-bar-label { min-width: 3.2rem; }
+.viz-stamina-range { font-size: 1.05rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; cursor: help; }
+.viz-stamina-note { margin: 0; font-size: .74rem; }
+.viz-stamina-field { flex: 0 0 8.5rem !important; }
+.viz-stamina-field input, .viz-stamina-field select { height: 2.5rem; box-sizing: border-box; }
+@media (max-width: 720px) {
+  .viz-stamina-field { flex: 1 1 30% !important; }
+}
+
+/* One settings panel behind a gear (G, 2026-12-18): window sizes, style odds, stamina stats. */
+.admin-shell .viz-gear { position: relative; display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border-radius: 10px; color: var(--muted); }
+.admin-shell .viz-gear:hover, .admin-shell .viz-gear.on { color: var(--ink); }
+.admin-shell .viz-gear.on { border-color: var(--accent-dark); }
+.viz-gear-dot { position: absolute; top: .35rem; right: .35rem; width: .45rem; height: .45rem; border-radius: 50%; background: var(--accent); }
+.viz-settings { flex: 1 1 100%; display: grid; gap: 1rem; padding: .9rem 1rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.viz-settings section { display: grid; gap: .5rem; }
+.viz-settings section + section { border-top: 1px solid var(--line); padding-top: .9rem; }
+.admin-shell .viz-settings h2 { margin: 0; font-family: inherit; line-height: 1.3; font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.admin-shell .viz-settings h2 .muted { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.viz-picker-top { display: flex; align-items: flex-start; gap: .75rem; }
+.viz-picker-list { flex: 1 1 auto; min-width: 0; display: grid; gap: .6rem; }
+/* Lines up with the first picker's dropdowns: an empty label line sits above the buttons. */
+.viz-picker-actions { flex: 0 0 auto; margin: 0; }
+.viz-picker-buttons { display: flex; align-items: end; gap: .5rem; font-size: 1rem; font-weight: 400; }
+@media (max-width: 720px) {
+  .viz-picker-top { flex-direction: column; align-items: stretch; }
+  .viz-picker-actions-label { display: none; }
+}
+.viz-picker-buttons .add-row { height: 2.5rem; padding: 0 .9rem; white-space: nowrap; }
