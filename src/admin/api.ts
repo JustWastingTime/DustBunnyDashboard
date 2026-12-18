@@ -194,10 +194,8 @@ export type StaminaStyleRow = {
   style: 'front' | 'pace' | 'late' | 'end'
   name: string
   short: string
-  /** With the heals that were sent. */
+  /** With the heal % that was sent. */
   stamina: number
-  /** With 1 and 2 more gold recoveries on top. */
-  withGold: [number, number]
   /** Extra Stamina if she gets rushed for an average length of time. */
   rushExtra: number
   rushChance: number
@@ -210,8 +208,11 @@ export type StaminaStyleRow = {
 export type StaminaEstimate = {
   label: string
   length: number
-  settings: { speed: number; power: number; guts: number; wit: number; mood: string; ground: string; distanceAptitude: string; heals: Array<string | number> }
+  settings: { speed: number; power: number; guts: number; wit: number; mood: string; ground: string; distanceAptitude: string; heal: number; heals: Array<string | number> }
   styles: StaminaStyleRow[]
+  /** Lowest and highest Stamina needed across the styles: what the page shows (G, 2026-12-18). */
+  range: { min: number; max: number }
+  rush: { min: number; max: number }
   /** Heals sent, as a share of max HP. */
   heal: number
   cap: number

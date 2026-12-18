@@ -354,7 +354,7 @@ export function VisualizerTool() {
           </span>}
         </div>
         <CourseBars data={data} rule={browsing ? null : rule} pick={browsing ? null : coursePick} markers={marks.data?.markers || null} markerError={marks.error || (marks.data?.doesNotWork ? `Doesn't work here: ${marks.data.reasons.join(', ') || 'track mismatch'}` : '')} />
-        <StaminaStrip {...(staminaCache[staminaCacheKey(slot)] || {})} settings={stamina} style={style} />
+        <StaminaStrip {...(staminaCache[staminaCacheKey(slot)] || {})} />
       </div>
     })}
 

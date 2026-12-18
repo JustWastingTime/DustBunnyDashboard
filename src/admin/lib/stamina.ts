@@ -14,37 +14,24 @@ export type StaminaSettings = {
   mood: (typeof MOODS)[number]
   ground: (typeof GROUNDS)[number]
   apt: (typeof APTITUDES)[number]
-  /** Recovery skills the uma already has: counts of each size. */
-  golds: number
-  uniques: number
-  whites: number
+  /** Total heal from the uma's recovery skills, in % of max HP (a gold is 5.5, a white 1.5). */
+  heal: number
 }
 
 /** G's defaults (2026-12-18), the same as /map's. */
 export const DEFAULT_STAMINA: StaminaSettings = {
-  speed: 1600,
+  speed: 1500,
   power: 1300,
   guts: 800,
   wit: 1200,
   mood: 'great',
   ground: '',
-  apt: 'A',
-  golds: 0,
-  uniques: 0,
-  whites: 0,
+  apt: 'S',
+  heal: 0,
 }
 
 /** Highest stat a trainee can have: anything above it can't be reached without (more) heals. */
 export const STAT_CAP = 2000
-
-/** gold,gold,white for the bot's heals param. */
-export function healList(settings: StaminaSettings) {
-  return [
-    ...Array(Math.max(0, settings.golds)).fill('gold'),
-    ...Array(Math.max(0, settings.uniques)).fill('unique'),
-    ...Array(Math.max(0, settings.whites)).fill('white'),
-  ] as string[]
-}
 
 export function staminaParams(settings: StaminaSettings) {
   const params: Record<string, string> = {
@@ -56,8 +43,7 @@ export function staminaParams(settings: StaminaSettings) {
     apt: settings.apt,
   }
   if (settings.ground) params.ground = settings.ground
-  const heals = healList(settings)
-  if (heals.length) params.heals = heals.join(',')
+  if (settings.heal > 0) params.heal = String(settings.heal)
   return params
 }
 
@@ -73,11 +59,13 @@ export function formatStamina(value: number) {
   return String(Math.ceil(value / 10) * 10)
 }
 
-/** "1 gold + 1 white" for the heals already counted in. */
-export function healLabel(settings: StaminaSettings) {
-  const parts: string[] = []
-  if (settings.golds) parts.push(`${settings.golds} gold`)
-  if (settings.uniques) parts.push(`${settings.uniques} unique`)
-  if (settings.whites) parts.push(`${settings.whites} white`)
-  return parts.join(' + ')
+/** "800~850" (rounded up to 10), one number when they match, "Any" when none is needed; same as /map. */
+export function formatStaminaRange(min: number, max: number) {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return '—'
+  if (max <= 0) return 'Any'
+  const lo = min <= 0 ? '0' : formatStamina(min)
+  const hi = formatStamina(max)
+  if (lo === hi) return hi
+  if (lo === `${STAT_CAP}+`) return lo
+  return `${lo}~${hi}`
 }

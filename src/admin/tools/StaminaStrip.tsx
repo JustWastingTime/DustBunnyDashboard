@@ -1,51 +1,28 @@
 import type { StaminaEstimate } from '../api'
-import { APTITUDES, DEFAULT_STAMINA, GROUNDS, MOODS, STAT_CAP, formatStamina, healLabel, type StaminaSettings } from '../lib/stamina'
+import { APTITUDES, DEFAULT_STAMINA, GROUNDS, MOODS, formatStamina, formatStaminaRange, type StaminaSettings } from '../lib/stamina'
 
 const capital = (text: string) => text ? text[0].toUpperCase() + text.slice(1) : text
 
 /**
- * Rough Stamina needed on one course, per running style (G, 2026-12-18): with the heals set
- * under "Stamina stats", then with 1 and 2 more golds. The picked running style is highlighted.
+ * Rough Stamina needed on one course, as one range across the running styles (G, 2026-12-18:
+ * "800~850", no table). Each style's own number is in the tooltip.
  */
-export function StaminaStrip({ data, error, settings, style }: { data?: StaminaEstimate; error?: string; settings: StaminaSettings; style: string }) {
+export function StaminaStrip({ data, error }: { data?: StaminaEstimate; error?: string }) {
   if (error) return <p className="viz-stamina-note muted">Stamina estimate: {error}</p>
   if (!data) return <p className="viz-stamina-note muted">Stamina estimate loading…</p>
-  const heals = healLabel(settings)
-  const cell = (value: number) => <span className={value > STAT_CAP ? 'viz-stamina-over' : undefined}>{formatStamina(value)}</span>
-  const rows: Array<{ label: string; values: number[] }> = [
-    { label: heals || 'No heals', values: data.styles.map((row) => row.stamina) },
-    { label: `+1 gold`, values: data.styles.map((row) => row.withGold[0]) },
-    { label: `+2 gold`, values: data.styles.map((row) => row.withGold[1]) },
-  ]
-  const rush = data.styles.map((row) => Math.round(row.rushExtra / 10) * 10)
+  const rush = Math.round(data.rush.max / 10) * 10
+  const perStyle = data.styles.map((row) => `${row.name}: ${formatStamina(row.stamina)}`).join('\n')
   return <div className="viz-stamina">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col" className="viz-bar-label">Stamina</th>
-          {data.styles.map((row) => <th key={row.style} scope="col" className={style === row.name ? 'on' : undefined}>{row.short}</th>)}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => <tr key={row.label}>
-          <th scope="row">{row.label}</th>
-          {row.values.map((value, index) => {
-            const styleRow = data.styles[index]
-            return <td key={styleRow.style} className={style === styleRow.name ? 'on' : undefined} title={`${styleRow.name}: ${styleRow.hpBeforeLate} HP before the late race + ${styleRow.hpForSpurt} HP for a full spurt at ${styleRow.spurtSpeed} m/s`}>
-              {cell(value)}
-            </td>
-          })}
-        </tr>)}
-      </tbody>
-    </table>
-    <p className="viz-stamina-note muted">
+    <span className="viz-bar-label">Stamina</span>
+    <strong className="viz-stamina-range" title={perStyle}>{formatStaminaRange(data.range.min, data.range.max)}</strong>
+    <span className="viz-stamina-note muted">
       {[
         `Speed ${data.settings.speed}`, `Power ${data.settings.power}`, `Guts ${data.settings.guts}`, `Wit ${data.settings.wit}`,
         `${capital(data.settings.mood)} mood`, `${data.settings.distanceAptitude} distance`, capital(data.settings.ground),
+        data.settings.heal ? `${data.settings.heal}% heals` : 'no heals',
       ].join(' · ')}
-      {' · '}rushed +{Math.min(...rush) === Math.max(...rush) ? rush[0] : `${Math.min(...rush)}–${Math.max(...rush)}`}
-      {' · '}clean race only: no pace changes, debuffs or luck
-    </p>
+      {rush > 0 ? ` · rushed up to +${rush}` : ''}
+    </span>
   </div>
 }
 
@@ -78,9 +55,9 @@ export function StaminaSettingsForm({ settings, onChange }: { settings: StaminaS
         {APTITUDES.map((apt) => <option key={apt} value={apt}>{apt}</option>)}
       </select>
     </label>
-    <NumberField label="Gold heals" title="Gold recovery skills, 5.5% of max HP each" value={settings.golds} min={0} max={6} onChange={(value) => set('golds', value)} />
-    <NumberField label="Unique heals" title="Unique recovery skills, 3.5% of max HP each (check the uma's own)" value={settings.uniques} min={0} max={3} onChange={(value) => set('uniques', value)} />
-    <NumberField label="White heals" title="White recovery skills, 1.5% of max HP each" value={settings.whites} min={0} max={6} onChange={(value) => set('whites', value)} />
+    <label className="admin-field viz-stamina-field" title="Add up your recovery skills: a gold heals 5.5%, a white 1.5%">Heal %
+      <input type="number" min={0} max={100} step={0.5} value={settings.heal} onChange={(event) => set('heal', Math.max(0, Math.min(100, Number(event.target.value) || 0)))} />
+    </label>
     <button type="button" className="text-button" onClick={() => onChange(DEFAULT_STAMINA)}>Reset</button>
   </div>
 }
