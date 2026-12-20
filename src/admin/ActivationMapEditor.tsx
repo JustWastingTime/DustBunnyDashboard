@@ -45,6 +45,7 @@ const SELECTS: Option[] = [
   { value: '', label: 'All matches' },
   { value: 'first', label: 'First' },
   { value: 'last', label: 'Last' },
+  { value: 'last_each', label: 'Last of each corner' },
 ]
 
 const DISTANCE_TYPES = ['sprint', 'mile', 'medium', 'long']
