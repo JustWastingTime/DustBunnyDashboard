@@ -25,6 +25,7 @@ const STATUS_MARK: Record<PickStatus, { text: string; label: string } | null> = 
   dead: { text: '–', label: 'Your pick is out of this match' },
   open: null,
   none: null,
+  partial: null,
 }
 
 export function BracketView({ bracket, winners, results, status, tone, onChoose, matchFooter }: Props) {

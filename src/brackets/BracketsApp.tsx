@@ -4,7 +4,6 @@ import {
   loginHref,
   type BracketDetail,
   type BracketInput,
-  type BracketStatus,
   type BracketSummary,
   type Entry,
   type Viewer,
@@ -12,37 +11,11 @@ import {
 import { BracketView } from './BracketView'
 import { choose, previewMatches, type BracketMatch, type Winners } from './logic'
 import './brackets.css'
+import { FormatPicker, ScoreStrip, Standings } from './shared'
+import { BRACKETS_ROOT, MATCHES_FOR, SIZES, errorText, statusText, useLink, when, type Nav } from './util'
+import { LobbyDetail, LobbyEditPage, LobbyPlayerBoard } from './LobbyBracket'
 
-type Nav = (to: string) => void
-
-const SIZES = [4, 8, 16]
-const MATCHES_FOR = (size: number) => 2 * size - 2
-
-function errorText(reason: unknown, fallback: string) {
-  return reason instanceof Error ? reason.message : fallback
-}
-
-function when(iso: string | null) {
-  if (!iso) return ''
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-}
-
-function statusText(status: BracketStatus) {
-  if (status === 'open') return 'Picks open'
-  if (status === 'locked') return 'Live'
-  return 'Finished'
-}
-
-function useLink(navigate: Nav) {
-  return (href: string) => (event: { preventDefault: () => void }) => {
-    event.preventDefault()
-    navigate(href)
-  }
-}
-
-export const BRACKETS_ROOT = '/gamba/brackets'
+export { BRACKETS_ROOT }
 
 /** The Brackets tab inside the Paddock: /gamba/brackets and everything under it. */
 export function BracketsSection({ path, navigate }: { path: string; navigate: Nav }) {
@@ -113,15 +86,22 @@ function ListPage({ navigate }: { navigate: Nav }) {
           </div>
           <h3>{item.name}</h3>
           <p className="bx-card-sub">
-            {item.teamCount} teams · double elimination · {item.matchCount} matches
+            {item.format === 'lobby'
+              ? `${item.teamCount} players · 4-player lobbies · ${item.matchCount} lobbies`
+              : `${item.teamCount} teams · double elimination · ${item.matchCount} matches`}
           </p>
           <dl className="bx-facts">
             <div><dt>Players</dt><dd>{item.entryCount}</dd></div>
             <div><dt>Perfect bracket</dt><dd>{item.pointsPerfect} pts{item.carrotsPerfect ? ` · ${item.carrotsPerfect.toLocaleString('en-US')} 🥕` : ''}</dd></div>
-            <div>
-              <dt>{item.champion ? 'Champion' : item.status === 'open' ? 'Picks lock' : 'Results'}</dt>
-              <dd>{item.champion ? item.champion.name : item.status === 'open' ? (when(item.locksAt) || 'When it starts') : `${item.resultCount} of ${item.matchCount} in`}</dd>
-            </div>
+            {item.format === 'lobby' && !item.champion
+              ? <div>
+                <dt>{item.openLobbies ? 'Open now' : 'Results'}</dt>
+                <dd>{item.openLobbies ? `${item.openLobbies} ${item.openLobbies === 1 ? 'lobby' : 'lobbies'}` : `${item.resultCount} of ${item.matchCount} in`}</dd>
+              </div>
+              : <div>
+                <dt>{item.champion ? 'Champion' : item.status === 'open' ? 'Picks lock' : 'Results'}</dt>
+                <dd>{item.champion ? item.champion.name : item.status === 'open' ? (when(item.locksAt) || 'When it starts') : `${item.resultCount} of ${item.matchCount} in`}</dd>
+              </div>}
           </dl>
         </a>
       ))}
@@ -144,7 +124,7 @@ function DetailPage({ navigate, bracketId, tab }: { navigate: Nav; bracketId: st
   const load = () => bracketApi.get(bracketId)
     .then((payload) => {
       setData(payload)
-      setDraft(payload.mine?.picks || {})
+      setDraft((payload.mine?.picks || {}) as Winners)
       setDirty(false)
     })
     .catch((reason) => setProblem(errorText(reason, 'That bracket could not load.')))
@@ -163,6 +143,7 @@ function DetailPage({ navigate, bracketId, tab }: { navigate: Nav; bracketId: st
 
   if (problem && !data) return <div className="bx-page"><p className="bx-problem">{problem}</p></div>
   if (!data) return <div className="bx-page"><p className="bx-empty">Loading the bracket.</p></div>
+  if (data.bracket.format === 'lobby') return <LobbyDetail data={data} setData={setData} navigate={navigate} tab={tab} />
 
   const { bracket, viewer, mine, standings } = data
   const open = bracket.status === 'open'
@@ -180,7 +161,7 @@ function DetailPage({ navigate, bracketId, tab }: { navigate: Nav; bracketId: st
     try {
       const next = await bracketApi.savePicks(bracket.id, draft)
       setData(next)
-      setDraft(next.mine?.picks || {})
+      setDraft((next.mine?.picks || {}) as Winners)
       setDirty(false)
       setNote(picked === total ? 'Bracket saved. Good luck!' : `Saved ${picked} of ${total} picks.`)
     } catch (reason) {
@@ -292,7 +273,7 @@ function DetailPage({ navigate, bracketId, tab }: { navigate: Nav; bracketId: st
       {viewer.loggedIn && !open && mine && <ScoreStrip entry={mine} total={total} />}
       {viewer.loggedIn && (open || mine) && <BracketView
         bracket={bracket}
-        winners={open ? draft : mine?.picks || {}}
+        winners={open ? draft : (mine?.picks || {}) as Winners}
         results={bracket.results}
         status={open ? undefined : mine?.status}
         tone="pick"
@@ -304,7 +285,7 @@ function DetailPage({ navigate, bracketId, tab }: { navigate: Nav; bracketId: st
           <span><strong>{picked}</strong> of {total} picked{myChampion ? <> · Champion: <strong>{teamName(myChampion)}</strong></> : ''}</span>
         </div>
         <div className="bx-savebar-actions">
-          {dirty && <button type="button" className="bx-btn ghost" disabled={busy} onClick={() => { setDraft(mine?.picks || {}); setDirty(false) }}>Undo changes</button>}
+          {dirty && <button type="button" className="bx-btn ghost" disabled={busy} onClick={() => { setDraft((mine?.picks || {}) as Winners); setDirty(false) }}>Undo changes</button>}
           <button type="button" className="bx-btn primary" disabled={busy || !dirty} onClick={() => void savePicks()}>
             {busy ? 'Saving' : dirty ? 'Save picks' : mine ? 'Saved' : 'Pick to start'}
           </button>
@@ -332,55 +313,6 @@ function DetailPage({ navigate, bracketId, tab }: { navigate: Nav; bracketId: st
   </div>
 }
 
-function ScoreStrip({ entry, total }: { entry: Entry; total: number }) {
-  return <dl className="bx-score">
-    <div><dt>Points</dt><dd>{entry.points}</dd></div>
-    <div><dt>Correct</dt><dd>{entry.correct}<small> / {total}</small></dd></div>
-    <div><dt>Still possible</dt><dd>{entry.maxPoints}<small> pts</small></dd></div>
-    <div><dt>Carrots won</dt><dd>{entry.carrots.toLocaleString('en-US')}<small> 🥕</small></dd></div>
-  </dl>
-}
-
-function Standings({ data, navigate }: { data: BracketDetail; navigate: Nav }) {
-  const { bracket, standings, viewer } = data
-  const link = useLink(navigate)
-  const open = bracket.status === 'open'
-  const teamName = (id: string | null) => bracket.teams.find((team) => team.id === id)?.name || '—'
-  if (!standings.length) return <p className="bx-empty">Nobody has filled out this bracket yet.</p>
-  return <div className="bx-standings">
-    {open && <p className="bx-note">Everyone's picks stay hidden until the bracket locks.</p>}
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">#</th>
-          <th scope="col">Player</th>
-          <th scope="col" className="bx-n">Points</th>
-          <th scope="col" className="bx-n hide-sm">Correct</th>
-          <th scope="col" className="bx-n hide-sm">Possible</th>
-          <th scope="col" className="bx-n">Carrots</th>
-          <th scope="col" className="hide-sm">{open ? 'Picked' : 'Champion pick'}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {standings.map((row) => {
-          const me = row.discordId === viewer.discordId
-          const href = `${BRACKETS_ROOT}/${bracket.id}/player/${row.discordId}`
-          const canOpen = !open || me
-          return <tr key={row.discordId} className={me ? 'me' : ''}>
-            <td>{row.rank}</td>
-            <td>{canOpen ? <a href={href} onClick={link(href)}>{row.name}</a> : row.name}{me && <span className="bx-you">you</span>}</td>
-            <td className="bx-n strong">{row.points}</td>
-            <td className="bx-n hide-sm">{row.correct}</td>
-            <td className="bx-n hide-sm">{row.maxPoints}</td>
-            <td className="bx-n">{row.carrots.toLocaleString('en-US')}</td>
-            <td className="hide-sm">{open ? `${row.picked} of ${bracket.matchCount}` : teamName(row.champion)}</td>
-          </tr>
-        })}
-      </tbody>
-    </table>
-  </div>
-}
-
 // ---------------------------------------------------------------------------
 
 function PlayerPage({ navigate, bracketId, discordId }: { navigate: Nav; bracketId: string; discordId: string }) {
@@ -401,10 +333,14 @@ function PlayerPage({ navigate, bracketId, discordId }: { navigate: Nav; bracket
     <a className="bx-back" href={back} onClick={link(back)}>← Standings</a>
     {problem && <p className="bx-problem">{problem}</p>}
     {data && entry && <>
-      <h1>{entry.name}'s bracket</h1>
+      <h1>{entry.name}'s {data.bracket.format === 'lobby' ? 'picks' : 'bracket'}</h1>
       <p className="bx-lede">{data.bracket.name}</p>
-      <ScoreStrip entry={entry} total={data.bracket.matchCount} />
-      <BracketView bracket={data.bracket} winners={entry.picks} results={data.bracket.results} status={entry.status} tone="pick" />
+      {data.bracket.format === 'lobby'
+        ? <LobbyPlayerBoard data={data} entry={entry} />
+        : <>
+          <ScoreStrip entry={entry} total={data.bracket.matchCount} />
+          <BracketView bracket={data.bracket} winners={entry.picks as Winners} results={data.bracket.results} status={entry.status} tone="pick" />
+        </>}
     </>}
   </div>
 }
@@ -435,12 +371,17 @@ function EditPage({ navigate, bracketId }: { navigate: Nav; bracketId: string | 
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [format, setFormat] = useState<'double' | 'lobby'>('double')
   const link = useLink(navigate)
 
   useEffect(() => {
     if (!bracketId) return
     bracketApi.get(bracketId).then((payload) => {
       setExisting(payload)
+      if (payload.bracket.format === 'lobby') {
+        setFormat('lobby')
+        return
+      }
       setName(payload.bracket.name)
       setTeams(payload.bracket.teams.map((team) => team.name))
       setLocksAt(toLocalInput(payload.bracket.locksAt))
@@ -460,6 +401,7 @@ function EditPage({ navigate, bracketId }: { navigate: Nav; bracketId: string | 
   if (!loaded) return <div className="bx-page"><p className="bx-empty">Loading.</p></div>
   if (bracketId && !existing) return <div className="bx-page"><p className="bx-problem">{problem || 'That bracket is gone.'}</p></div>
   if (existing && !existing.viewer.owner) return <div className="bx-page"><p className="bx-problem">Only the owner can edit brackets.</p></div>
+  if (format === 'lobby') return <LobbyEditPage navigate={navigate} existing={existing} onFormat={existing ? undefined : setFormat} />
 
   const resize = (size: number) => {
     setTeams((prev) => Array.from({ length: size }, (_, i) => prev[i] ?? `Team ${i + 1}`))
@@ -509,6 +451,7 @@ function EditPage({ navigate, bracketId }: { navigate: Nav; bracketId: string | 
     <h1>{existing ? 'Edit bracket' : 'New bracket'}</h1>
     <p className="bx-lede">Double elimination. Teams meet in the order you list them: 1 plays 2, 3 plays 4, and so on. Nothing is posted to Discord.</p>
     <form className="bx-form" onSubmit={(event) => void submit(event)}>
+      {!existing && <FormatPicker value={format} onChange={setFormat} />}
       <label className="bx-field">
         <span>Name</span>
         <input value={name} maxLength={60} required onChange={(event) => setName(event.target.value)} placeholder="Winter Cup" />
